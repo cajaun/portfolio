@@ -39,11 +39,11 @@ const SURFACE_MORPH_STATES = [
 
 type SurfaceMorphState = (typeof SURFACE_MORPH_STATES)[number]["id"];
 
-function BrandMark() {
+export function BrandMark() {
   return <HeaderSkeleton className="h-5 w-5 rounded-[6px]" />;
 }
 
-function HeaderSkeleton({ className }: { className: string }) {
+export function HeaderSkeleton({ className }: { className: string }) {
   return (
     <span
       aria-hidden="true"
@@ -221,7 +221,7 @@ function HeaderSurface({
   );
 }
 
-function SkeletonContent({ compact = false }: { compact?: boolean }) {
+export function SkeletonContent({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={`mx-auto w-full max-w-[34rem] px-4 ${

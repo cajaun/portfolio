@@ -162,7 +162,7 @@ export default function ModalPreview() {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="flex h-9 min-w-16 select-none items-center justify-center rounded-lg bg-preview-surface px-3 text-sm font-medium text-preview-text shadow-custom transition-[scale,color,background-color,shadow] duration-200 ease-out will-change-transform active:scale-[0.97] dark:bg-preview-dark-surface dark:text-preview-dark-text "
+              className="flex h-9 min-w-16 select-none items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out will-change-transform active:scale-[0.97] [@media(hover:hover)]:hover:bg-preview-surface-active dark:[@media(hover:hover)]:hover:bg-preview-dark-surface-raised bg-preview-surface px-3 text-sm font-medium text-preview-text shadow-custom dark:bg-preview-dark-surface dark:text-preview-dark-text "
             >
               Open
             </button>

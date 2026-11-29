@@ -2,353 +2,194 @@ export const metadata = {
   title: "When Things Come Into View",
   publishedAt: "April 17, 2026",
   summary:
-    "A walkthrough of how to use Intersection Observer for reveal-on-scroll effects, active section tracking, and other viewport-aware UI.",
+    "A walkthrough of a table of contents that follows your reading, built on Intersection Observer, with the edge cases that come with it.",
 };
 
 import {
-  ActivePostPreview,
-  InfiniteFeedPreview,
-  VideoPlaybackPreview,
-} from "@/components/blog/previews/intersection-observers";
-
-
-<section className="mb-16 px-2">
-
-## Why use it
-
-`IntersectionObserver` tells you when an element enters or leaves a visible area.
-
-That visible area is usually the browser viewport, but it can also be a scrollable container. That is what makes the API useful. You do not need to attach a `scroll` listener, measure rectangles on every frame, and write your own visibility math for common cases.
-
-I reach for it when the interface needs to react to presence. A card fades in when it enters the viewport. A nav item highlights when its section becomes current. A video pauses once it leaves the screen. Those are all visibility problems, and `IntersectionObserver` is built for them.
-
-It is also one of those browser APIs that can replace a surprising amount of custom code. If the question is "is this thing on screen yet?" there is a good chance the observer is the cleaner answer.
-
-</section>
+  SpyBottomPreview,
+  SpyClickPreview,
+  SpyHighlightPreview,
+  SpyLinePreview,
+  SpyOverviewPreview,
+  SpyVisiblePreview,
+} from "@/components/blog/previews/in-view";
 
 <section className="mb-16 px-2">
 
 ## Anatomy
 
-The API has four pieces that matter most: `observer`, `target`, `root`, and `threshold`.
+A long article with a table of contents gets more useful once the contents know where you are. As you scroll, the entry for the section you are reading lights up, so a glance at the side of the page tells you how far you have come and what sits ahead. Picking an entry takes you to that section.
 
-The `observer` watches one or more `target` elements. The `root` defines the box you care about. If you leave `root` as `null`, the browser uses the viewport. The `threshold` decides how much of a target needs to be visible before the callback runs.
+The preview has that component on a skeleton page. A highlight sits behind the entry for the section you are reading and slides to the next entry as you scroll. On a narrow screen the contents move into a row under the header, and the highlight slides along the row.
 
-That last one is the part worth paying attention to. `threshold: 0` means the callback can fire as soon as even a sliver of the element becomes visible. `threshold: 0.5` waits until half of it is on screen. `threshold: 1` waits until the whole thing fits inside the root.
+<SpyOverviewPreview />
 
-`rootMargin` matters too. It lets you expand or shrink the root box before the intersection check happens. A negative bottom margin can delay activation. A positive bottom margin can start work early, which is useful for image loading or prefetching.
+The component needs an answer to one question on each scroll: which section are you reading right now. You could answer it with a `scroll` listener that measures each section with `getBoundingClientRect`. The browser fires scroll events many times a second, though, and each measurement forces the browser to finish its layout work before it can return a number, so on a long page the measuring competes with the scroll itself.
 
-</section>
-
-<section className="mb-16 px-2">
-
-## The observer
-
-The smallest version looks like this.
-
-```ts
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      console.log("visible");
-    }
-  });
-});
-
-observer.observe(element);
-```
-
-The callback receives `entries`, not a single item, because one observer can watch many elements at once. Each `entry` tells you what changed for that target.
-
-The fields I use most are `entry.isIntersecting`, `entry.intersectionRatio`, and `entry.target`. `isIntersecting` gives you the simple answer. `intersectionRatio` tells you how much of the element is visible. `target` tells you which node the update belongs to.
-
-That is enough for a lot of interfaces. In many cases you do not need the raw scroll position at all. You only need to know when a target crosses a boundary, and the observer already gives you that.
+`IntersectionObserver` moves that work into the browser. You give it the sections and a box to compare them against, and the browser works out the overlaps as part of its own rendering. Your callback runs afterwards with the results, so the scroll stays smooth and your code runs only when a section crosses an edge.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## One observer lifecycle
+## Targets and the root
 
-The observer has a small lifecycle: create it, attach it to the targets, respond to entries, then disconnect it when the component leaves the page.
+An observer compares two boxes. The targets are the elements you watch, which here are the sections of the article. The root is the box a section has to overlap to count as visible.
 
 ```tsx
-function useIntersectionObserver(
-  targetRef: React.RefObject<Element | null>,
-  callback: IntersectionObserverCallback,
-  options: IntersectionObserverInit,
-) {
-  useEffect(() => {
-    const target = targetRef.current;
-
-    if (!target) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(callback, options);
-    observer.observe(target);
-
-    return () => observer.disconnect();
-  }, [callback, options, targetRef]);
-}
-```
-
-The `targetRef` owns the node. The callback owns the state change. The options describe the boundary. Keeping those responsibilities separate makes the same hook useful for a sentinel, a video card, or a section heading.
-
-The callback and options should be stable in a real component, usually through `useCallback` and `useMemo`. Otherwise, every render can create a new observer even though the visibility rule has not changed.
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Loading more posts
-
-One common use is loading more posts at the end of a feed. Instead of checking `scrollTop` on every movement, you observe a sentinel near the bottom of the list.
-
-This pattern works well because the observer only cares about one boundary. Once the sentinel enters the `root`, fetch the next batch and append it to the timeline.
-
-```ts
 const observer = new IntersectionObserver(
-  ([entry]) => {
-    if (entry.isIntersecting) {
-      loadNextPage();
+  (entries) => {
+    for (const entry of entries) {
+      const id = entry.target.dataset.section;
+      setVisible(id, entry.isIntersecting);
     }
   },
-  {
-    root: feedContainer,
-    threshold: 0.2,
-    rootMargin: "0px 0px 20% 0px",
-  },
+  { root: scrollContainer, rootMargin: "-74px 0px 0px 0px" },
 );
+
+sections.forEach((section) => observer.observe(section));
 ```
 
-The `rootMargin` here starts the fetch before the user fully hits the end. That gives the next posts a little time to arrive, which makes the feed feel smoother.
+The page in the preview scrolls inside the card, so the root is the card's scroll container. Leaving `root` out would compare the sections with the browser window, and a section hidden below the bottom of the card would still count as visible because the window can see it.
 
-This is one of the clearest observer use cases because the rule is simple: when the loading boundary becomes visible, the feed grows.
+The `rootMargin` of `-74px` at the top removes the strip under the sticky header from the root. A section that has scrolled up under the header is out of sight, and the margin makes the observer agree.
 
-<InfiniteFeedPreview />
+<SpyVisiblePreview />
+
+Each entry in the contents lights up while its section overlaps the root, and you can see the first problem with this version. On most scroll positions two or three sections share the screen, so the observer reports several visible sections at once, and the contents can't tell you which one you are reading.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Custom roots
+## A reading line
 
-The viewport is not the only root you can observe against. If the content lives inside a scrollable container, you can pass that container as `root`.
+You read one line of text at a time, near the top of the screen. The root can match that if you shrink it from a box into a single line, so that one section at most can overlap it.
 
-```ts
-const observer = new IntersectionObserver(callback, {
+```tsx
+const line = 114;
+
+new IntersectionObserver(callback, {
   root: scrollContainer,
-  threshold: 0.5,
-  rootMargin: "0px 0px -10% 0px",
+  rootMargin: `-${line}px 0px -${rootHeight - line - 1}px 0px`,
 });
 ```
 
-That changes the whole meaning of visibility. Now the target is not being measured against the browser window. It is being measured against the scroll box you passed in.
+The top margin pushes the root's top edge down to 114 pixels, a little under the header. The bottom margin pulls the bottom edge up until the root is 1 pixel tall. The sections in the article sit one after another with no gaps, so at any scroll position the line crosses one section, and that section becomes the active one.
 
-This is useful for carousels, drawers, side panels, and preview cards where the scrolling happens inside a nested region. It is one of the reasons the API scales well beyond page-level effects.
+<SpyLinePreview />
 
-</section>
+The whole root lights up several entries at a time. The reading line lights up one, and it changes as each heading passes the line. In the article, a dashed rule marks the top of each section, and the section the line crosses lights up along with its rule, so you can follow the line without drawing it. The line sits 114 pixels from the top on a wide card and lower on a narrow one, where the contents row takes space under the header.
 
-<section className="mb-16 px-2">
-
-## A signal is not a decision
-
-An observer reports what crossed a boundary. It does not decide which item should become active or what the application should do next.
-
-When several targets intersect at once, the callback needs a policy. Loading more posts can use one sentinel. An autoplay feed may need the item with the strongest ratio. A reading indicator may prefer the heading closest to the root's top edge.
-
-```ts
-const ratiosRef = useRef(new Map<Element, number>());
-
-function pickMostVisible(ratios: Map<Element, number>) {
-  return [...ratios.entries()]
-    .filter(([, ratio]) => ratio > 0)
-    .sort(([, a], [, b]) => b - a)[0]
-    ?.[0];
-}
-
-const ratios = new Map<Element, number>();
-
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    ratiosRef.current.set(
-      entry.target,
-      entry.isIntersecting ? entry.intersectionRatio : 0,
-    );
-  });
-
-  const nextTarget = pickMostVisible(ratiosRef.current);
-
-  if (nextTarget) {
-    setActiveId((nextTarget as HTMLElement).dataset.id ?? null);
-  }
-});
-```
-
-The observer provides the signal. The active-item rule belongs to the interface that consumes it. That separation keeps visibility mechanics independent from decisions like autoplay, highlighting, prefetching, or analytics.
+The bottom margin depends on the height of the root, so the component measures the scroll container and builds a new observer when the height changes. A percentage would avoid the measurement, but the line needs to sit a fixed distance under the header, and the header doesn't scale with the card.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Active posts
+## The highlight
 
-Another good fit is deciding which post counts as active inside a media feed.
-
-This is the pattern behind autoplay rules in short-form video feeds. The browser does not need to know the full scroll position. It only needs to know which post owns the strongest intersection inside the feed window.
-
-```ts
-const ratiosRef = useRef(new Map<Element, number>());
-
-const observer = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((entry) => {
-      ratiosRef.current.set(
-        entry.target,
-        entry.isIntersecting ? entry.intersectionRatio : 0,
-      );
-    });
-
-    const nextPost = [...ratiosRef.current.entries()]
-      .filter(([, ratio]) => ratio > 0)
-      .sort(([, a], [, b]) => b - a)[0]?.[0];
-
-    if (nextPost) {
-      setActivePost((nextPost as HTMLElement).dataset.postId!);
-    }
-  },
-  {
-    root: feedContainer,
-    threshold: [0.4, 0.7, 0.9],
-    rootMargin: "0px 0px -15% 0px",
-  },
-);
-```
-
-There are a few things going on here. The observer watches several posts at once. More than one can intersect at the same time, so the code picks the one with the highest `intersectionRatio`. That gives you one clear winner for autoplay, highlighting, or engagement tracking.
-
-The preview also measures the posts inside the root with `getBoundingClientRect`. The observer tells the component that visibility changed; the root-relative geometry decides which post is closest to the feed's attention zone. That is the same separation as any other interaction model: one layer reports a change, another layer applies the product rule.
-
-I like this approach more than checking offsets by hand. It adapts better when cards have different heights, and it keeps the logic tied to the posts themselves instead of a set of cached measurements.
-
-<ActivePostPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Video playback
-
-Another core social-feed pattern is video autoplay. The feed should play the video that is actually primary in the scroll window and pause the rest.
-
-The observer can watch every video card and keep a ratio map. The card with the strongest visible ratio becomes the active video.
+The highlight behind the active entry uses the same technique as the panel in [Following the Pointer](/blog/following-the-pointer). The contents keep one highlight element that covers the whole list, and a `clip-path` trims it to the box of the active entry. Moving the highlight means changing the four inset values, which the browser can animate without a layout pass.
 
 ```tsx
-const ratios = useRef(new Map<string, number>());
-const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
-
-const observer = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((entry) => {
-      const id = (entry.target as HTMLElement).dataset.videoId;
-
-      if (id) {
-        ratios.current.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
-      }
-    });
-
-    const nextVideo = [...ratios.current.entries()]
-      .filter(([, ratio]) => ratio >= 0.55)
-      .sort((a, b) => b[1] - a[1])[0]?.[0];
-
-    setActiveVideoId(nextVideo ?? null);
-  },
-  {
-    root: feedScroller,
-    threshold: [0, 0.25, 0.55, 0.75, 0.9],
-    rootMargin: "-10% 0px -20% 0px",
-  },
-);
-
-posts.map((post) => (
+<div className="absolute inset-0 [filter:drop-shadow(0_8px_16px_rgb(0_0_0/0.08))]">
   <div
-    key={post.id}
-    data-video-id={post.id}
-  >
-    <VideoPost playing={activeVideoId === post.id} />
-  </div>
-));
+    className="absolute inset-0 bg-preview-border"
+    style={{ clipPath: inset(box, 0, 10) }}
+  />
+  <div
+    className="absolute inset-0 bg-preview-surface"
+    style={{ clipPath: inset(box, 1, 9) }}
+  />
+</div>
 ```
 
-The threshold keeps a video from starting when only a sliver is visible. The negative margins make the play zone smaller than the scroll box, which helps the active video feel tied to the center of attention.
+A clip removes a CSS border, so the highlight draws its border from two layers. The back layer has the border colour and the front layer sits 1 pixel inside it with the surface colour, which leaves a 1 pixel ring at the edge. The `drop-shadow` filter on the wrapper runs after the clip, so the shadow follows the highlight as it moves.
 
-The observer is only the invalidation signal here. The ratio map holds the latest visibility value for every video, and the selection policy chooses one active id. That prevents a later callback for one card from accidentally forgetting the other cards still inside the root.
+<SpyHighlightPreview />
 
-<VideoPlaybackPreview />
+The same code handles both layouts. On a wide card the entries stack in a column and the highlight slides up and down. On a narrow card the entries sit in a row and the highlight slides sideways, because the component reads each entry's box from the page and the clip works the same in either direction.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Cleanup and reuse
+## The last section
 
-The API is simple, but it still needs cleanup.
+The reading line has a gap at the end of the page. The page can only scroll until its bottom edge meets the bottom of the card, and a short section at the end may stop short of the line. In the preview, the last two sections stay below the line at the bottom of the page, so their entries stay dark even though you can read them.
+
+The fix uses a second observer. An empty element at the very end of the article acts as a marker, and the observer watches it with a threshold of `1`.
+
+```tsx
+const bottomObserver = new IntersectionObserver(
+  ([entry]) => {
+    atBottom = entry.isIntersecting;
+    setActive(atBottom ? lastSection : sectionOnLine);
+  },
+  { root: scrollContainer, threshold: 1 },
+);
+
+bottomObserver.observe(endMarker);
+```
+
+Once the whole marker sits inside the root, you have reached the bottom, and the last section becomes active. Scrolling back up hides the marker, and the active section goes back to the one on the line.
+
+<SpyBottomPreview />
+
+Without the fix, the highlight stops at the section the line last crossed. With the fix, it moves to the last entry when you reach the bottom. The intermediate short sections still skip past, which is acceptable, since the reader can see all of them on screen at that point.
+
+</section>
+
+<section className="mb-16 px-2">
+
+## Clicking the contents
+
+Picking an entry scrolls the page to its section with `scrollTo({ behavior: "smooth" })`. On the way, the reading line crosses each section between where you started and where you are going, and the observer reports each one. The highlight runs through the entries in between before it reaches the one you picked.
+
+The fix is to trust the click while the page scrolls. The component sets the active section from the click at once and ignores the observer until the scrolling stops.
+
+```tsx
+const pick = (id: SectionId) => {
+  locked = true;
+  setActive(id);
+  scrollContainer.scrollTo({ top: offsetOf(id), behavior: "smooth" });
+};
+
+scrollContainer.addEventListener("scroll", () => {
+  if (!locked) return;
+  clearTimeout(unlockTimer);
+  unlockTimer = setTimeout(() => (locked = false), 120);
+});
+```
+
+Each scroll event pushes the unlock back by 120 milliseconds, so the lock lasts as long as the smooth scroll does and lifts once the page settles. Browsers that support the `scrollend` event can listen for it and skip the timer.
+
+<SpyClickPreview />
+
+The observer keeps recording which section sits on the line while the lock holds, so once the lock lifts, the next scroll picks up from the right section.
+
+</section>
+
+<section className="mb-16 px-2">
+
+## Cleanup
+
+An observer keeps watching until you stop it, and it holds a reference to each element it watches. In React, the effect that creates the observer should disconnect it in its cleanup, which also runs before the effect builds a new observer with a new margin.
 
 ```tsx
 useEffect(() => {
-  const observer = new IntersectionObserver(callback, options);
+  const observer = new IntersectionObserver(callback, {
+    root: scrollRef.current,
+    rootMargin: `-${line}px 0px -${rootHeight - line - 1}px 0px`,
+  });
 
-  nodes.forEach((node) => observer.observe(node));
+  sections.forEach((section) => observer.observe(section));
 
   return () => observer.disconnect();
-}, [callback, options]);
+}, [line, rootHeight]);
 ```
 
-`disconnect()` matters. Once the component unmounts, you do not want an observer hanging onto old nodes or firing updates into state that no longer exists.
-
-If several targets share the same `root`, `threshold`, and callback shape, I prefer using one observer instance for all of them. That keeps setup simpler and usually matches how the UI behaves anyway.
-
-I also try to avoid turning every animation into an observer problem. If the effect only needs to run once on page load, plain CSS is enough. The API is most useful when visibility is the actual trigger.
-
-</section>
-
-<section className="mb-16 px-2">
-
-## A small boundary with a large contract
-
-The observer surface can stay small. It needs a root, a set of targets, a visibility rule, and a callback that translates entries into UI state.
-
-```tsx
-type VisibilityBoundary = {
-  root: Element | null;
-  rootMargin: string;
-  threshold: number | number[];
-};
-
-function VisibilityAwareFeed({
-  boundary,
-  posts,
-}: {
-  boundary: VisibilityBoundary;
-  posts: Post[];
-}) {
-  const [activePostId, setActivePostId] = useState<string | null>(null);
-
-  // The observer watches posts inside boundary.root.
-  // The callback turns the strongest entry into activePostId.
-
-  return posts.map((post) => (
-    <PostCard
-      key={post.id}
-      post={post}
-      active={post.id === activePostId}
-    />
-  ));
-}
-```
-
-The feed owns the policy. The observer owns visibility updates. The cards only receive the result. That boundary lets you change a threshold without rewriting a card, add a new target without changing the root math, and replace autoplay with prefetching without inventing a second visibility system.
+One observer can watch all of the sections, since they share a root and a margin. The effect depends on the line position and the root height, so a resize builds a new observer with the right margin and drops the old one.
 
 </section>
 
@@ -356,10 +197,8 @@ The feed owns the policy. The observer owns visibility updates. The cards only r
 
 ## Closing thoughts
 
-`IntersectionObserver` is a good example of a browser API that removes work instead of adding it.
+The contents work because of how I shaped the root. A full root told me which sections were on screen, and a root shrunk to a single line told me which one you were reading, without any change to the callback.
 
-It gives you a clean answer to a common UI question: when does this element count as visible? Once you have that answer, a lot of patterns get easier to build. Infinite feeds, autoplay rules, sticky navigation, reading progress, and impression tracking all start from the same idea.
-
-The part worth keeping in mind is that the API is about boundaries. Pick the right `root`, the right `threshold`, and the right `rootMargin`, and the behavior tends to fall into place.
+The edge cases came from the ends of the page and from the reader. A short section at the bottom can't reach the line, so a marker at the end covers it. A click starts a scroll that crosses other sections, so the click takes priority until the page settles.
 
 </section>

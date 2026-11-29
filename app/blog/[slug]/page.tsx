@@ -12,8 +12,9 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
-function getOgImageUrl(title: string) {
+function getOgImageUrl(title: string, date?: string) {
   const params = new URLSearchParams({ title });
+  if (date) params.set("date", date);
   return `${SITE.url}/og?${params.toString()}`;
 }
 
@@ -38,7 +39,7 @@ export async function generateMetadata(
 
   const ogImage = image
     ? `${SITE.url}${image}`
-    : getOgImageUrl(title);
+    : getOgImageUrl(title, publishedTime);
 
   return {
     title,
@@ -99,7 +100,10 @@ export default async function Blog(props: PageProps) {
               description: post.metadata.summary,
               image: post.metadata.image
                 ? `${SITE.url}${post.metadata.image}`
-                : getOgImageUrl(post.metadata.title),
+                : getOgImageUrl(
+                    post.metadata.title,
+                    post.metadata.publishedAt,
+                  ),
               url: `${SITE.url}/blog/${post.slug}`,
               author: {
                 "@type": "Person",

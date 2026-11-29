@@ -89,7 +89,7 @@ export function FooterButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-9 min-w-16 select-none items-center justify-center rounded-lg px-3 text-[13px] font-medium tracking-[-0.01em] text-preview-text shadow-custom transition-[scale,background-color] duration-200 ease-out will-change-transform active:scale-[0.97] dark:text-preview-dark-text ${
+      className={`flex h-9 min-w-16 select-none items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out will-change-transform active:scale-[0.97] [@media(hover:hover)]:hover:bg-preview-surface-active dark:[@media(hover:hover)]:hover:bg-preview-dark-surface-raised px-3 text-[13px] font-medium tracking-[-0.01em] text-preview-text shadow-custom dark:text-preview-dark-text ${
         active
           ? "bg-preview-surface-active dark:bg-preview-dark-surface-muted"
           : "bg-preview-surface dark:bg-preview-dark-surface"

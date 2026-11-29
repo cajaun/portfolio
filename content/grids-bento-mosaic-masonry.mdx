@@ -2,517 +2,204 @@ export const metadata = {
   title: "Everything in Its Place",
   publishedAt: "May 29, 2026",
   summary:
-    "A practical walkthrough of how tracks, gaps, flow, spans, media counts, and packing produce common layout patterns.",
+    "A walkthrough of one card layout built up from equal columns into a bento grid and a masonry board, with the edge cases each step brings.",
 };
 
 import {
-  AspectRatioPreview,
-  AutoFlowPreview,
-  BentoExamplesPreview,
-  DensePlacementPreview,
-  EqualTracksPreview,
-  FloorPreview,
-  GapPreview,
-  GridPatternOverviewPreview,
-  IntrinsicEdgesPreview,
-  MasonryExamplesPreview,
-  MosaicExamplesPreview,
-  NamedAreasPreview,
-  RegularGridExamplesPreview,
-} from "@/components/blog/previews/grids";
+  GridDensePreview,
+  GridFloorPreview,
+  GridGapPreview,
+  GridMasonryPreview,
+  GridMediaPreview,
+  GridOverviewPreview,
+  GridSpanPreview,
+  GridTracksPreview,
+} from "@/components/blog/previews/layout-grid";
 
 <section className="mb-16 px-2">
 
-## Four decisions behind every layout
+## Anatomy
 
-Most interface layouts ask you to divide a rectangle before you style a single card.
+A page of cards looks like a styling problem, but most of the decisions happen before you style a single card. You decide how many columns the page has and how wide they can get, and then you decide where each card lands once a row runs out of room.
 
-A pricing page compares plans. You give one dashboard chart more room than the rest. A photo post changes shape when the author adds a second or third image. A saved-items board lets short notes sit beside tall ones. You can name those patterns grid, bento, mosaic, and masonry. Each pattern starts with the same questions: how many tracks exist, how wide each track can get, how much space sits between items, and where the next item lands.
+The three patterns you see most often on the web grow out of those decisions. A regular grid gives each card the same share of the row. A bento grid gives one card a larger share because it carries more weight than its neighbours. A masonry board lets cards keep their own heights and packs them into columns so the short ones don't leave gaps.
 
-CSS Grid gives you the base language. You define columns and rows. The browser places each item into the cells those tracks create. Once an item spans tracks, leaves a hole, or carries its own height, you get a new layout problem to solve.
+<GridOverviewPreview />
 
-The work happens in order. Choose the tracks. Choose the gap. Choose the placement rule. Give one item a span if it has more work to do. Change the composition when media count changes. Pack uneven heights into columns when a row grid leaves empty space.
+The preview uses the same eight cards for all three patterns, and the rest of the post builds them up from a single row of equal columns. Each step changes one rule, so you can watch the same cards respond to it.
 
-<GridPatternOverviewPreview />
+The cards move between layouts with Framer Motion's `layout` prop. CSS Grid still decides where each card ends up, and Motion measures the card before and after the change and animates the difference with a transform. That split keeps the placement rules in CSS, where you can read them, and keeps the animation off the layout path.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Tracks Set the Math
+## Tracks
 
-You choose tracks before the cards enter the layout. Equal tracks split the container into matching shares, so each peer card gets the same width.
+A grid starts with its tracks, the columns and rows that divide the container before any card arrives. Equal columns suit cards of equal weight, like a set of projects or a list of plans, because the layout gives no card more attention than another.
 
 ```css
-.grid {
+.board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 ```
 
-```tsx
-const columns = {
-  two: "repeat(2, minmax(0, 1fr))",
-  three: "repeat(3, minmax(0, 1fr))",
-  four: "repeat(4, minmax(0, 1fr))",
-};
+`1fr` means one share of the free space in the row, so three `1fr` columns split the row into thirds. Wrapping it in `minmax(0, 1fr)` sets the smallest size of each column to zero. A plain `1fr` has a minimum of `auto`, which lets a long word or a wide image push its column wider than its share, and the other columns shrink to make room. With the zero minimum, the card has to deal with its own overflow and the columns stay equal.
 
-<motion.div layout style={{ gridTemplateColumns: columns[count] }} />
-```
+<GridTracksPreview />
 
-`1fr` takes one share of free space. Three `1fr` columns split the row into thirds. `minmax(0, 1fr)` tells the browser that a long title or wide image cannot force the column past its assigned share. The item has to handle its own overflow.
+Changing the column count rebuilds the rows, and the cards flow left to right into the new cells. You don't move any card by hand, because the cards sit in source order and the grid fills each row before starting the next.
 
-<EqualTracksPreview />
+</section>
 
-A useful grid starts from the card, so the next question is the minimum width a card can survive. Product cards may need `14rem`. A compact stat card may need `10rem`. You pick that floor from the content, then let the browser add or remove columns as the container changes.
+<section className="mb-16 px-2">
+
+## The floor
+
+A fixed column count works until the container changes width. Three columns on a phone squeeze each card until its title wraps onto several lines, and three columns on a wide screen stretch each card further than its content needs.
+
+The card's content sets a better rule. You pick the narrowest width a card can take before it breaks, and you let the browser fit as many columns as that width allows.
 
 ```css
-.cards {
+.board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
 }
 ```
 
-```tsx
-const cardMin = compact ? "10rem" : "14rem";
+`minmax(110px, 1fr)` gives each column a floor of 110 pixels and lets it grow into an equal share above that. `auto-fit` asks the browser for as many columns as it can fit at the floor, so a wider container gets more columns and a narrower one gets fewer, without a media query.
 
-<div
-  className="grid gap-3"
+<GridFloorPreview />
+
+The choice between `auto-fit` and `auto-fill` decides what happens with few cards. `auto-fill` keeps the empty columns it created, so two cards in a wide container sit at the left with blank tracks beside them. `auto-fit` collapses the empty tracks to zero, so the two cards stretch across the row. For a board where the cards should fill the space, `auto-fit` gives the result you expect.
+
+</section>
+
+<section className="mb-16 px-2">
+
+## The gap
+
+The space between cards belongs to the container. Putting margins on the cards would add space on the outer edges as well, and you would need extra rules to remove the margin from the last card in each row, which changes whenever the column count changes.
+
+```css
+.board {
+  display: grid;
+  gap: 12px;
+}
+```
+
+`gap` only places space between tracks, so the outer edges of the board stay flush with the container at any column count. The cards stay free of spacing rules, which means you can drop the same card into a tight dashboard or a loose gallery and let each container decide the rhythm.
+
+<GridGapPreview />
+
+You can also split the value when the rows need stronger grouping than the columns. `row-gap: 20px` with `column-gap: 12px` makes each row read as a group, which suits a board where each row holds a category.
+
+</section>
+
+<section className="mb-16 px-2">
+
+## Giving one card more room
+
+A bento grid starts from the same tracks and lets one card span more than one cell. The featured card in the preview spans two columns and two rows, and the other cards flow into the cells around it.
+
+```tsx
+<article
   style={{
-    gridTemplateColumns: `repeat(auto-fit, minmax(${cardMin}, 1fr))`,
+    gridColumn: "span 2",
+    gridRow: "span 2",
   }}
 />
 ```
 
-`auto-fit` creates as many columns as the floor allows. The grid wraps before the cards collapse, and the last row still stretches to fill the space.
+The span tells the grid how many tracks the card needs, and the grid finds the first place where a two by two block fits. Because the card still sits first in the markup, it takes the top left corner, and the next cards fill the column to its right before moving to the next row.
 
-<FloorPreview />
+<GridSpanPreview />
 
-Some rows need fixed edges and a flexible center. Toolbars use this pattern often: the left edge holds a label, the right edge holds actions, and the center absorbs the remaining width.
-
-```css
-.toolbar {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-}
-```
-
-`max-content` lets an edge hug its controls. `minmax(0, 1fr)` gives the center the space left over. You can avoid breakpoint branches because the track definition already describes the row.
-
-<IntrinsicEdgesPreview />
+The span brings an edge case with the floor from earlier. On a narrow screen the board might drop to one column, and a card that spans two columns asks the grid for a column that doesn't exist. The grid adds an implicit column to satisfy the span, and the board grows wider than its container. You can avoid that by dropping the span below the width where the board falls to one column, using the same breakpoint the floor creates, so the card asks for two tracks only when the board has them.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Gap Belongs to the Container
+## Holes and dense packing
 
-Cards do not need margin rules to create grid spacing. The container owns the distance between items, so the same card can sit in a tight grid, a loose gallery, or a dense dashboard without one-off spacing rules.
+Spans create holes. The grid places cards in source order and moves forward through the cells, so when a wide card doesn't fit in the space left at the end of a row, the grid moves it to the next row and leaves the space behind empty.
 
-```css
-.grid {
-  display: grid;
-  gap: 0.75rem;
-}
-```
-
-```tsx
-const gaps = {
-  none: "0px",
-  balanced: "0.75rem",
-  loose: "1.75rem",
-};
-
-<div className="grid transition-[gap]" style={{ gap: gaps[mode] }} />
-```
-
-Use one value when rows and columns need the same rhythm. Use two values when rows need stronger grouping than columns.
+In the preview, card 5 spans two columns and reaches the end of the second row with one cell left. It can't fit there, so it drops to the third row, and the last cell of the second row stays empty for the rest of the layout.
 
 ```css
-.settings-grid {
-  row-gap: 1.25rem;
-  column-gap: 0.75rem;
-}
-```
-
-That split works well in settings pages, form groups, and admin tables where a row carries more meaning than a column.
-
-<GapPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Peer Cards Use Regular Grids
-
-A regular grid fits items that share the same job. Product cards, feature cards, plan cards, and team cards all ask the reader to compare peers.
-
-You define the floor once and let item count fill the rows. Six items in a three-column grid make two rows. Nine items make three rows. A wider container can take four columns without changing the card markup.
-
-```css
-.product-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
-}
-```
-
-```tsx
-function ProductGrid({ products }: { products: Product[] }) {
-  return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))]">
-      {products.map((product) => (
-        <ProductCard key={product.id} product={product} />
-      ))}
-    </div>
-  );
-}
-```
-
-Keep a regular grid for peers. Once one tile needs more area than another, you have changed the reading order and the pattern needs a name.
-
-<RegularGridExamplesPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Areas Name the Shell
-
-Many screens reuse the same roles across states: header, nav, main content, aside, footer. Named areas let you move those roles without renaming the parts or chasing line numbers.
-
-```css
-.dashboard {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr) minmax(0, 1fr) 12rem;
-  grid-template-areas:
-    "header header header header"
-    "nav main main aside"
-    "nav main main aside"
-    "nav main main aside"
-    "footer footer footer footer";
-}
-
-.nav {
-  grid-area: nav;
-}
-
-.main {
-  grid-area: main;
-}
-```
-
-```tsx
-const areas = {
-  dashboard: {
-    nav: { gridColumn: "1", gridRow: "2 / span 3" },
-    main: { gridColumn: "2 / span 2", gridRow: "2 / span 3" },
-  },
-  article: {
-    main: { gridColumn: "1 / span 3", gridRow: "2 / span 3" },
-    nav: { gridColumn: "4", gridRow: "4" },
-  },
-};
-
-<motion.main layout style={areas[mode].main} />
-```
-
-The dashboard map gives nav a left rail. The article map gives main content the wide reading lane and moves nav into the right rail. The role names stay the same, so you can reason about the shell instead of chasing line numbers.
-
-<NamedAreasPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## When layout becomes motion
-
-CSS Grid still decides the final geometry. Framer Motion only interpolates the boxes between the old arrangement and the new one. That separation keeps the layout rules readable and gives the transition one source of truth.
-
-```tsx
-const layoutTransition = {
-  type: "spring",
-  stiffness: 420,
-  damping: 34,
-};
-
-<motion.div
-  layout
-  transition={layoutTransition}
-  style={{ gridTemplateColumns: columns[count] }}
->
-  {items.map((item) => (
-    <motion.article key={item.id} layout>
-      {item.content}
-    </motion.article>
-  ))}
-</motion.div>
-```
-
-The `layout` prop measures each element before and after the state change, then animates the difference. Stable keys let Motion match the same card across both layouts. `AnimatePresence` handles cards entering or leaving; it does not replace the grid’s placement rules.
-
-Keep CSS responsible for tracks, gaps, spans, and flow. Use Motion to make those geometry changes legible.
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Media Needs Reserved Space
-
-Image grids feel jumpy if the browser learns each media height after load. Give each media block an aspect ratio and the card can reserve space before the image source finishes.
-
-```css
-.media-frame {
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-}
-
-.media-frame > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-```
-
-```tsx
-<div className="grid gap-3">
-  <div className="aspect-[4/3] overflow-hidden rounded-xl">
-    {src ? <img alt="" src={src} className="h-full w-full object-cover" /> : null}
-  </div>
-
-  <h3>{title}</h3>
-  <p>{summary}</p>
-</div>
-```
-
-The reserved card keeps the same height before and after the image loads. The unreserved card grows when the image arrives and pushes the text down. Reserve the media rectangle first, then tune the grid around it.
-
-<AspectRatioPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Flow Chooses the Next Cell
-
-After tracks exist, the browser places unpositioned items along one axis. Row flow fills left to right, then moves down. Column flow fills top to bottom, then moves across.
-
-```css
-.row-flow {
-  grid-auto-flow: row;
-}
-
-.column-flow {
-  grid-auto-flow: column;
-}
-```
-
-```tsx
-const flowClass = flow === "row" ? "grid-flow-row" : "grid-flow-col";
-
-<div className={cn("grid grid-cols-3 grid-rows-2 gap-3", flowClass)}>
-  {items.map((item) => (
-    <Card key={item.id} />
-  ))}
-</div>
-```
-
-Use row flow for peer cards that readers scan across. Use column flow for ranked lists, queues, and short step groups. Keep source order aligned with the order a keyboard user should follow.
-
-<AutoFlowPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Bento Gives One Tile More Work
-
-Bento starts as a regular grid. You give one tile more area because it carries more information or a stronger action.
-
-```css
-.bento {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: 8rem;
-  gap: 1rem;
-}
-
-.lead {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-```
-
-```tsx
-const positions = {
-  equal: {
-    lead: { gridColumn: "1 / span 2", gridRow: "1" },
-  },
-  composed: {
-    lead: { gridColumn: "1 / span 2", gridRow: "1 / span 3" },
-  },
-};
-
-<motion.article layout style={positions[state].lead} />
-```
-
-Give a span a reason. A chart needs room for axes. A media tile needs enough area to show detail. A summary card needs height for copy and a control. The smaller tiles still need to complete the rectangle, or the lead tile starts to look oversized.
-
-<BentoExamplesPreview />
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Dense Placement Backfills Holes
-
-A spanning item can leave an open cell. Dense placement lets the browser try later items in that cell if they fit.
-
-```css
-.dense-grid {
-  display: grid;
+.board {
   grid-auto-flow: row dense;
 }
 ```
 
-```tsx
-const positions = {
-  normal: {
-    card3: { gridColumn: "3", gridRow: "2" },
-  },
-  dense: {
-    card3: { gridColumn: "3", gridRow: "1" },
-  },
-};
-```
+`dense` tells the grid to go back and fill earlier holes with later cards that fit. Card 6 fits in the empty cell, so it moves up ahead of card 5.
 
-This can tighten a gallery. It can also move visual order away from DOM order. Keyboard navigation follows DOM order, and screen readers announce DOM order. Use dense placement for galleries, saved cards, and browsing surfaces. Keep it away from ranked results and task queues.
+<GridDensePreview />
 
-<DensePlacementPreview />
+The numbers on the cards show the cost of that fix. Dense packing changes the visual order without changing the order in the markup, so a keyboard user tabbing through the board visits card 5 before card 6, even though card 6 now sits above it. A screen reader reads the cards in source order too. For a gallery of images that order seldom matters, but for a list of steps or a ranked set of results, it breaks the sequence. I keep `dense` for boards where the cards carry no order, and leave the holes in place everywhere else.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Keep the reading order stable
+## Uneven heights
 
-Grid can change where an item appears without changing the order in the markup. That is useful for composition, but it becomes a problem when the visual order is also the user’s task order.
+The layouts so far gave each card the same height. Real cards often differ, since a note might hold one line and a saved post might hold a paragraph. In a row grid, each row takes the height of its tallest card, so the shorter cards in that row leave empty space underneath them.
 
-```tsx
-<div className="grid gap-3">
-  {items.map((item) => (
-    <Card key={item.id} item={item} />
-  ))}
-</div>
-```
-
-Keep meaningful content in the order it should be read, then use tracks and areas to shape the surface around it. Treat `dense` placement and manual `order` changes as presentation tools for galleries and dashboards, not as a substitute for a sensible DOM sequence.
-
-Keyboard navigation and assistive technology follow the document structure. A layout that looks tidy but makes the next action difficult to predict is still the wrong layout.
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Mosaic Responds to Media Count
-
-A mosaic treats a small media group as one composed surface. The item count chooses the arrangement.
-
-One image fills the frame. Two images split the frame. Three images give the first image a vertical span. Four images create a quad.
+Masonry removes those gaps by giving up on rows. Each column keeps its own height, and each new card goes into the column that is shortest at that moment.
 
 ```ts
-function getMosaicKind(count: number) {
-  if (count === 1) return "single";
-  if (count === 2) return "split";
-  if (count === 3) return "lead-and-stack";
-  return "quad";
+function packColumns(cards: Card[], columns: number, gap: number) {
+  const heights = Array.from({ length: columns }, () => 0);
+  const lists = Array.from({ length: columns }, () => [] as Card[]);
+
+  for (const card of cards) {
+    const shortest = heights.indexOf(Math.min(...heights));
+    lists[shortest].push(card);
+    heights[shortest] += card.height + gap;
+  }
+
+  return lists;
 }
 ```
 
-```tsx
-function getMosaicSlot(count: number, item: number) {
-  if (count === 1) {
-    return { gridColumn: "1 / span 2", gridRow: "1 / span 2" };
-  }
+The packer needs each card's height before it places the card, so it works best when the heights come from the data, like an image's aspect ratio, or from a measurement the component takes once.
 
-  if (count === 3 && item === 1) {
-    return { gridColumn: "1", gridRow: "1 / span 2" };
-  }
+<GridMasonryPreview />
 
-  return undefined;
-}
-```
-
-Use a lead image when one image anchors the set. Use a split or quad when the images carry equal weight. Keep these rules close to the media card, since the rest of the feed should treat the group as one item.
-
-<MosaicExamplesPreview />
+The shortest column rule also keeps the reading order close to the source order. The first cards fill the top of each column from left to right, and each later card lands near the top of the board, so you read the numbers in a rough left to right pattern. CSS columns offer a native masonry with `columns: 3`, although they fill the first column from top to bottom before starting the second, which puts card 2 under card 1 and pushes the reading order down the page.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Masonry Packs Uneven Heights
+## Reserving space for media
 
-Masonry fits content with uneven heights: notes, saved images, discovery feeds, and pin boards.
-
-A row grid gives each row the height of its tallest card. You see empty space under shorter cards. A masonry packer keeps separate column heights and puts each new card into the shortest column.
-
-CSS columns give you a browser-native version.
+Images bring the last edge case. An image without a known size takes up no height until it loads, so the card grows when the image arrives and pushes the cards below it down the page. If you start reading or reach for a link while the images load, the page moves underneath you.
 
 ```css
-.masonry {
-  columns: 16rem;
-  column-gap: 1rem;
-}
-
-.masonry > * {
-  break-inside: avoid;
-  margin-bottom: 1rem;
+.card-image {
+  aspect-ratio: 4 / 3;
+  width: 100%;
 }
 ```
 
-```ts
-type Column<T> = {
-  height: number;
-  items: T[];
-};
+`aspect-ratio` reserves the image's height from its width before the image loads. The card takes its final size on the first frame, and the image fills a space that already exists.
 
-function packIntoColumns<T extends { height: number }>(
-  items: T[],
-  columnCount: number,
-) {
-  const columns: Column<T>[] = Array.from({ length: columnCount }, () => ({
-    height: 0,
-    items: [],
-  }));
+<GridMediaPreview />
 
-  for (const item of items) {
-    const shortest = columns.reduce((best, column) =>
-      column.height < best.height ? column : best,
-    );
-
-    shortest.items.push(item);
-    shortest.height += item.height;
-  }
-
-  return columns;
-}
-```
-
-Use CSS columns when you want a simple visual pack. Use a JavaScript packer when you need virtualization, drag and drop, or stable column ownership.
-
-<MasonryExamplesPreview />
+Without the ratio, the cards in the preview start short and jump taller as each image arrives, and the rows below them shift each time. With the ratio, the cards hold their shape from the start and the images fade into place. The same fix works with the `width` and `height` attributes on an `img` element, since the browser derives the ratio from those two numbers.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Pick the Pattern From the Job
+## Closing thoughts
 
-Start with the reader's task.
+Each layout in this post came from changing one rule on the same set of cards. The tracks and the floor decide how many cards share a row and how wide they get, and the gap sets the space between them. Spans and column packing then let individual cards break from the even grid when their content calls for it.
 
-Use a regular grid when the reader compares peers. Use named areas when a screen has stable roles. Use bento when one tile carries more work than the rest. Use mosaic when a single card contains a small media set. Use masonry when browsing content has uneven heights.
-
-Test the pattern with real counts before you ship it. Seven bento tiles can leave a lonely card. Three masonry items can make one sparse column. A two-image mosaic can feel balanced while a three-image set needs a lead. Run those count tests while you build the layout, then keep the rule that survives them.
+Most of the care went into the side effects of those rules. A span can outgrow a narrow board, and dense packing can reorder the cards for anyone using a keyboard. Images bring their own risk, since an image without a ratio moves the page while you read. Checking each rule against those cases keeps the layout steady once real content arrives.
 
 </section>

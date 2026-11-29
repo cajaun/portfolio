@@ -15,8 +15,8 @@ const config: Config = {
 			},
   		colors: {
 				gray: {
-					100: "#A3A3A3",  
-					200: "#737373",  
+					100: "#B4B4B4", // was #A3A3A3
+					200: "#646464", // was #737373
 					300: "#0000000D",
 				},
 				preview: {

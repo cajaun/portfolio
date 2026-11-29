@@ -1,12 +1,13 @@
 import Footer from "@/components/ui/footer";
 import Header from "@/components/ui/header";
 import ArticleActions from "@/components/blog/article-actions";
-import { MosaicExamplesPreview } from "@/components/blog/previews/grids";
-import { ActivePostPreview } from "@/components/blog/previews/intersection-observers";
+import { GridOverviewPreview } from "@/components/blog/previews/layout-grid";
+import { SpyOverviewPreview } from "@/components/blog/previews/in-view";
 import { PortalLayerPreview } from "@/components/blog/previews/modals";
 import { MorphingChartPreview } from "@/components/blog/previews/morphing-chart";
 import { HeaderOverviewPreview } from "@/components/blog/previews/adaptive-header";
 import { BookshelfComponentPreview } from "@/components/blog/previews/bookshelf";
+import { NavigationMenuComponentPreview } from "@/components/blog/previews/navigation-menu";
 import { SITE } from "@/data/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,6 +27,14 @@ type WorkExample = {
 };
 
 const WORK_EXAMPLES: WorkExample[] = [
+  {
+    slug: "navigation-menu",
+    title: "Navigation Menu",
+    publishedAt: "November 29, 2026",
+    summary:
+      "A navigation menu where one panel follows the pointer from trigger to trigger and resizes to fit each menu.",
+    Component: NavigationMenuComponentPreview,
+  },
   {
     slug: "bookshelf",
     title: "3D Bookshelf",
@@ -51,20 +60,20 @@ const WORK_EXAMPLES: WorkExample[] = [
     Component: MorphingChartPreview,
   },
   {
-    slug: "image-grid-mosaic",
-    title: "Image Grid Mosaic",
+    slug: "card-grid",
+    title: "Card Grid",
     publishedAt: "May 29, 2026",
     summary:
-      "A media grid that switches between one, two, three, and four image compositions.",
-    Component: MosaicExamplesPreview,
+      "A board of cards that moves between a regular grid, a bento grid and a masonry layout.",
+    Component: GridOverviewPreview,
   },
   {
-    slug: "active-post-observer",
-    title: "Active Post Observer",
+    slug: "table-of-contents",
+    title: "Table of Contents",
     publishedAt: "April 17, 2026",
     summary:
-      "A scrollable feed that updates the active post as cards cross the observer root.",
-    Component: ActivePostPreview,
+      "A table of contents that highlights the section you are reading and slides its highlight as you scroll.",
+    Component: SpyOverviewPreview,
   },
   {
     slug: "modal-portal-layer",

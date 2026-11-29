@@ -31,6 +31,11 @@ export const WORK_TABS = [
 
 export const COMPONENT_ITEMS: WorkItem[] = [
   {
+    title: "Navigation Menu",
+    date: "November 29, 2026",
+    href: "/work/navigation-menu",
+  },
+  {
     title: "3D Bookshelf",
     date: "November 15, 2026",
     href: "/work/bookshelf",
@@ -46,14 +51,14 @@ export const COMPONENT_ITEMS: WorkItem[] = [
     href: "/work/morphing-chart",
   },
   {
-    title: "Image Grid Mosaic",
+    title: "Card Grid",
     date: "May 29, 2026",
-    href: "/work/image-grid-mosaic",
+    href: "/work/card-grid",
   },
   {
-    title: "Active Post Observer",
+    title: "Table of Contents",
     date: "April 17, 2026",
-    href: "/work/active-post-observer",
+    href: "/work/table-of-contents",
   },
   {
     title: "Modal Portal Layer",
