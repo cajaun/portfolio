@@ -1,15 +1,12 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { SITE } from "@/data/site";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
-function toDataUrl(buffer: ArrayBuffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 1) {
-    binary += String.fromCharCode(bytes[index]);
-  }
-  return `data:image/png;base64,${btoa(binary)}`;
+function toDataUrl(buffer: Buffer) {
+  return `data:image/png;base64,${buffer.toString("base64")}`;
 }
 
 function formatMonth(value: string | null) {
@@ -29,15 +26,9 @@ export async function GET(request: Request) {
   const date = formatMonth(searchParams.get("date"));
 
   const [boldFont, mediumFont, avatar] = await Promise.all([
-    fetch(new URL("../fonts/OpenRunde-Bold.otf", import.meta.url)).then(
-      (response) => response.arrayBuffer(),
-    ),
-    fetch(new URL("../fonts/OpenRunde-Medium.otf", import.meta.url)).then(
-      (response) => response.arrayBuffer(),
-    ),
-    fetch(new URL("./avatar.png", import.meta.url)).then((response) =>
-      response.arrayBuffer(),
-    ),
+    readFile(join(process.cwd(), "app/fonts/OpenRunde-Bold.otf")),
+    readFile(join(process.cwd(), "app/fonts/OpenRunde-Medium.otf")),
+    readFile(join(process.cwd(), "app/og/avatar.png")),
   ]);
 
   return new ImageResponse(

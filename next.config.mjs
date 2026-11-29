@@ -4,6 +4,9 @@ import rehypePrettyCode from "rehype-pretty-code";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
+  outputFileTracingIncludes: {
+    "/og": ["./app/fonts/OpenRunde-Bold.otf", "./app/fonts/OpenRunde-Medium.otf", "./app/og/avatar.png"],
+  },
 };
 
 const withMDX = createMDX({
