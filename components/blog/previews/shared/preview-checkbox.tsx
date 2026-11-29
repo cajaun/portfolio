@@ -58,7 +58,7 @@ export function PreviewCheckbox({
       <span
         id={labelId}
         onClick={() => onChange(!checked)}
-        className="cursor-default select-none text-sm font-medium text-preview-text dark:text-preview-dark-text"
+        className="cursor-default select-none text-[13px] font-medium tracking-[-0.01em] text-preview-text dark:text-preview-dark-text"
       >
         {label}
       </span>
