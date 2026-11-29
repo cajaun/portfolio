@@ -103,7 +103,7 @@ export function SpyLinePreview() {
       base={{ highlight: "none", bottomFix: false, lockOnClick: false }}
       tabs={[
         { id: "root", name: "Whole root", props: { mode: "visible" } },
-        { id: "line", name: "Reading line", props: { mode: "line", showLine: true } },
+        { id: "line", name: "Reading line", props: { mode: "line" } },
       ]}
     />
   );
@@ -130,7 +130,7 @@ export function SpyBottomPreview() {
       label="Last section"
       initial="without"
       footnote="Scroll to the bottom of the page"
-      base={{ showLine: true }}
+      base={{}}
       tabs={[
         { id: "without", name: "Without fix", props: { bottomFix: false } },
         { id: "with", name: "With fix", props: { bottomFix: true } },

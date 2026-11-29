@@ -33,7 +33,6 @@ export type ScrollSpyHandle = {
 export type ScrollSpyProps = {
   rootRef: RefObject<HTMLDivElement>;
   mode?: "visible" | "line";
-  showLine?: boolean;
   highlight?: "none" | "jump" | "slide";
   bottomFix?: boolean;
   lockOnClick?: boolean;
@@ -45,7 +44,6 @@ type Box = { left: number; top: number; width: number; height: number };
 export function ScrollSpy({
   rootRef,
   mode = "line",
-  showLine = false,
   highlight = "slide",
   bottomFix = true,
   lockOnClick = true,
@@ -103,7 +101,7 @@ export function ScrollSpy({
     observer.observe(root);
     observer.observe(toc);
     return () => observer.disconnect();
-  }, [measure, narrow]);
+  }, [measure, narrow, rootRef]);
 
   useEffect(() => {
     const root = rootRef.current;
