@@ -46,6 +46,7 @@ export default function HomeSections({ posts }: HomeSectionsProps) {
           <div className={index !== sections.length - 1 ? "mb-16" : ""}>
             <h2
               id={section.id}
+              data-scroll-title
               className="animate-slide-down-fade px-6 font-medium"
               style={{ animationDelay: `${90 * (index + 1)}ms` }}
             >

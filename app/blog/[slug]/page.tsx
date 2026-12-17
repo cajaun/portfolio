@@ -1,6 +1,6 @@
 import Footer from "@/components/ui/footer";
 import Header from "@/components/ui/header";
-import ArticleActions from "@/components/blog/article-actions";
+import SiteHeader from "@/components/ui/site-header";
 import ArticleContent from "@/components/blog/article-content";
 import { getBlogPostSummaries, getBlogPosts, getPost } from "@/data/blog";
 import { SITE } from "@/data/site";
@@ -83,9 +83,10 @@ export default async function Blog(props: PageProps) {
 
   return (
     <>
+      <SiteHeader actions />
       <section
         id="blog"
-        className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-20 dark:text-white"
+        className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-24 dark:text-white"
       >
         <script
           type="application/ld+json"
@@ -115,16 +116,10 @@ export default async function Blog(props: PageProps) {
         <Header />
         <div
           className="mb-16 animate-slide-down-fade px-2"
-          style={{ animationDelay: "180ms" }}
-        >
-          <ArticleActions />
-        </div>
-        <div
-          className="mb-16 animate-slide-down-fade px-2"
           style={{ animationDelay: "270ms" }}
         >
           <div className="flex items-center justify-between">
-            <h2 className="font-medium">{post.metadata.title}</h2>
+            <h2 data-scroll-title className="font-medium">{post.metadata.title}</h2>
           </div>
 
           <div className="mt-4">
@@ -141,13 +136,13 @@ export default async function Blog(props: PageProps) {
       {hasAdjacentPosts ? (
         <section className="mx-auto w-full max-w-screen-sm px-4">
           <div
-            className="animate-slide-down-fade px-2 dark:border-preview-dark-border"
+            className="animate-slide-down-fade px-2"
             style={{
               animationDelay:
                 "calc(360ms + var(--article-count, 0) * 90ms)",
             }}
           >
-            <div className="relative flex min-h-[5.5rem] pb-4 md:min-h-0 md:flex-row md:justify-between md:gap-10">
+            <div className="relative flex min-h-[5.5rem] border-t border-preview-border pb-4 pt-4 dark:border-preview-dark-border md:min-h-0 md:flex-row md:justify-between md:gap-10">
               {previousPost && (
                 <div className="absolute bottom-4 left-0 w-full max-w-[10rem] min-w-0 md:static md:max-w-none md:flex-1 md:min-h-[3.5rem]">
                   <Link
@@ -183,13 +178,7 @@ export default async function Blog(props: PageProps) {
           </div>
         </section>
       ) : null}
-      <Footer
-        animationDelay={
-          hasAdjacentPosts
-            ? "calc(360ms + (var(--article-count, 0) + 1) * 90ms)"
-            : "calc(360ms + var(--article-count, 0) * 90ms)"
-        }
-      />
+      <Footer />
     </>
   );
 }

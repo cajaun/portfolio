@@ -156,3 +156,65 @@ html.dark .shadow-custom {
 .dark .top-scroll-mask {
   background: linear-gradient(0deg, transparent 0%, #101010 80%);
 }
+
+:root {
+  --page-bg: #fcfcfc;
+}
+
+.dark {
+  --page-bg: #101010;
+}
+
+.site-header {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  block-size: 4rem;
+  background: var(--page-bg);
+}
+
+.site-header-actions > div > * {
+  transition:
+    opacity 250ms ease-out,
+    color 200ms ease-out,
+    background-color 200ms ease-out,
+    box-shadow 200ms ease-out,
+    transform 200ms ease-out;
+}
+
+.site-header-actions[data-shown="false"] > div > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.site-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 1px;
+  background: lab(91.996% 0 0);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+
+.dark .site-header::after {
+  background: lab(11.724% 0 0);
+}
+
+.site-header[data-active="true"]::after {
+  opacity: 1;
+}
+
+@media (min-width: 640px) {
+  .site-header::after {
+    inset-inline: 50% auto;
+    inline-size: calc(640px - 3rem);
+    translate: -50% 0;
+  }
+}
+

@@ -1,6 +1,6 @@
 import Footer from "@/components/ui/footer";
 import Header from "@/components/ui/header";
-import ArticleActions from "@/components/blog/article-actions";
+import SiteHeader from "@/components/ui/site-header";
 import { GridOverviewPreview } from "@/components/blog/previews/layout-grid";
 import { SpyOverviewPreview } from "@/components/blog/previews/in-view";
 import { PortalLayerPreview } from "@/components/blog/previews/modals";
@@ -135,20 +135,15 @@ export default async function WorkExamplePage(props: PageProps) {
 
   return (
     <>
-      <section className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-20 dark:text-white">
+      <SiteHeader actions />
+      <section className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-24 dark:text-white">
         <Header />
-        <div
-          className="mb-16 animate-slide-down-fade px-2"
-          style={{ animationDelay: "180ms" }}
-        >
-          <ArticleActions />
-        </div>
         <div
           className="mb-16 animate-slide-down-fade px-2"
           style={{ animationDelay: "270ms" }}
         >
           <div className="flex items-center justify-between">
-            <h2 className="font-medium">{example.title}</h2>
+            <h2 data-scroll-title className="font-medium">{example.title}</h2>
           </div>
 
           <div className="mt-4">
@@ -168,10 +163,10 @@ export default async function WorkExamplePage(props: PageProps) {
       {hasAdjacentExamples ? (
         <section className="mx-auto w-full max-w-screen-sm px-4">
           <div
-            className="animate-slide-down-fade px-2 dark:border-preview-dark-border"
+            className="animate-slide-down-fade px-2"
             style={{ animationDelay: "450ms" }}
           >
-            <div className="relative flex min-h-[5.5rem] pb-4 md:min-h-0 md:flex-row md:justify-between md:gap-10">
+            <div className="relative flex min-h-[5.5rem] border-t border-preview-border pb-4 pt-4 dark:border-preview-dark-border md:min-h-0 md:flex-row md:justify-between md:gap-10">
               {previousExample ? (
                 <div className="absolute bottom-4 left-0 w-full max-w-[10rem] min-w-0 md:static md:max-w-none md:flex-1 md:min-h-[3.5rem]">
                   <Link
