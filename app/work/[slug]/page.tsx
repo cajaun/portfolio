@@ -1,6 +1,5 @@
 import Footer from "@/components/ui/footer";
 import Header from "@/components/ui/header";
-import SiteHeader from "@/components/ui/site-header";
 import { GridOverviewPreview } from "@/components/blog/previews/layout-grid";
 import { SpyOverviewPreview } from "@/components/blog/previews/in-view";
 import { PortalLayerPreview } from "@/components/blog/previews/modals";
@@ -135,9 +134,8 @@ export default async function WorkExamplePage(props: PageProps) {
 
   return (
     <>
-      <SiteHeader actions />
-      <section className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-24 dark:text-white">
-        <Header />
+      <section className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-20 dark:text-white">
+        <Header back />
         <div
           className="mb-16 animate-slide-down-fade px-2"
           style={{ animationDelay: "270ms" }}

@@ -9,6 +9,7 @@ import {
   memo,
 } from "react";
 import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import PreviewCard from "@/components/blog/previews/shared/preview-card";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,9 @@ const PhoneFrame = memo(function PhoneFrame() {
 });
 
 const LOAD_ROOT_MARGIN = "500px 0px";
+
+const ICON_EXIT = { duration: 0.08, ease: [0.4, 0, 1, 1] } as const;
+const ICON_ENTER = { duration: 0.12, ease: [0, 0, 0.2, 1] } as const;
 const PLAYBACK_THRESHOLD = 0.25;
 
 export interface VideoPreviewProps {
@@ -54,6 +58,7 @@ export function VideoPreview({
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [isInView, setIsInView] = useState(false);
   const [hasLoadedFrame, setHasLoadedFrame] = useState(false);
+  const reduceMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -207,40 +212,57 @@ export function VideoPreview({
                         : "opacity-100"
                     )}
                   >
-                    {isPlaying ? (
-                      // Pause Icon
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="28"
-                        height="28"
-                        viewBox="0 0 24 24"
-                        fill="none"
+                    <AnimatePresence initial={false} mode="wait">
+                      <motion.span
+                        key={isPlaying ? "pause" : "play"}
+                        aria-hidden="true"
+                        className="flex"
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{
+                          opacity: 1,
+                          scale: 1,
+                          transition: reduceMotion ? { duration: 0 } : ICON_ENTER,
+                        }}
+                        exit={{
+                          opacity: 0,
+                          scale: 0.5,
+                          transition: reduceMotion ? { duration: 0 } : ICON_EXIT,
+                        }}
                       >
-                        <path
-                          d="M5.75 3C4.7835 3 4 3.7835 4 4.75V19.25C4 20.2165 4.7835 21 5.75 21H8.25C9.2165 21 10 20.2165 10 19.25V4.75C10 3.7835 9.2165 3 8.25 3H5.75Z"
-                          fill="currentColor"
-                        />
-                        <path
-                          d="M15.75 3C14.7835 3 14 3.7835 14 4.75V19.25C14 20.2165 14.7835 21 15.75 21H18.25C19.2165 21 20 20.2165 20 19.25V4.75C20 3.7835 19.2165 3 18.25 3H15.75Z"
-                          fill="currentColor"
-                        />
-                      </svg>
-                    ) : (
-                      // Play Icon
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="28"
-                        height="28"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                      >
-                        <path
-                          d="M7.65703 2.27884C6.49076 1.57201 5 2.41169 5 3.77543V20.2247C5 21.5884 6.49076 22.4281 7.65703 21.7213L21.2276 13.4966C22.3516 12.8155 22.3516 11.1846 21.2276 10.5035L7.65703 2.27884Z"
-                          fill="currentColor"
-                          strokeWidth="1"
-                        />
-                      </svg>
-                    )}
+                        {isPlaying ? (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="28"
+                            height="28"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                          >
+                            <path
+                              d="M5.75 3C4.7835 3 4 3.7835 4 4.75V19.25C4 20.2165 4.7835 21 5.75 21H8.25C9.2165 21 10 20.2165 10 19.25V4.75C10 3.7835 9.2165 3 8.25 3H5.75Z"
+                              fill="currentColor"
+                            />
+                            <path
+                              d="M15.75 3C14.7835 3 14 3.7835 14 4.75V19.25C14 20.2165 14.7835 21 15.75 21H18.25C19.2165 21 20 20.2165 20 19.25V4.75C20 3.7835 19.2165 3 18.25 3H15.75Z"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="28"
+                            height="28"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                          >
+                            <path
+                              d="M7.65703 2.27884C6.49076 1.57201 5 2.41169 5 3.77543V20.2247C5 21.5884 6.49076 22.4281 7.65703 21.7213L21.2276 13.4966C22.3516 12.8155 22.3516 11.1846 21.2276 10.5035L7.65703 2.27884Z"
+                              fill="currentColor"
+                              strokeWidth="1"
+                            />
+                          </svg>
+                        )}
+                      </motion.span>
+                    </AnimatePresence>
                   </div>
                 </button>
               </div>

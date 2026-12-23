@@ -1,6 +1,5 @@
 import Footer from "@/components/ui/footer";
 import Header from "@/components/ui/header";
-import SiteHeader from "@/components/ui/site-header";
 import ArticleContent from "@/components/blog/article-content";
 import { getBlogPostSummaries, getBlogPosts, getPost } from "@/data/blog";
 import { SITE } from "@/data/site";
@@ -83,10 +82,9 @@ export default async function Blog(props: PageProps) {
 
   return (
     <>
-      <SiteHeader actions />
       <section
         id="blog"
-        className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-24 dark:text-white"
+        className="mx-auto mb-14 flex w-full max-w-screen-sm flex-1 flex-col px-4 pb-8 pt-20 dark:text-white"
       >
         <script
           type="application/ld+json"
@@ -113,7 +111,7 @@ export default async function Blog(props: PageProps) {
             }),
           }}
         />
-        <Header />
+        <Header back />
         <div
           className="mb-16 animate-slide-down-fade px-2"
           style={{ animationDelay: "270ms" }}

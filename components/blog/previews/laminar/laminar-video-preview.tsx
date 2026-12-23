@@ -13,6 +13,18 @@ export const LAMINAR_VIDEO_DEMOS = [
   "number-lane",
   "probe-token",
   "auto-size",
+  "text-identity",
+  "number-lanes",
+  "auto-size-button",
+  "slot-reels",
+  "single-icon",
+  "multi-icon",
+  "intro",
+  "word-example",
+  "button-example",
+  "number-example",
+  "slot-example",
+  "ticker-example",
 ] as const;
 
 export type LaminarVideoDemo = (typeof LAMINAR_VIDEO_DEMOS)[number];

@@ -1,16 +1,39 @@
 import type { Metadata } from "next";
-import LaminarDocsArticle from "@/components/laminar/docs-article";
-import ExamplesDocs from "@/components/laminar/docs/examples.mdx";
+import LaminarExamples from "@/components/laminar/docs/examples.mdx";
+import LaminarDocsShell from "@/components/laminar/docs-shell";
+import { getLaminarBase } from "@/components/laminar/base";
+
+const SUMMARY =
+  "Five setups from the example app in the repo. Copy one as a starting point and change the motion and styles to fit your screen.";
 
 export const metadata: Metadata = {
   title: "Laminar Examples",
-  description: "Code examples for common Laminar use cases.",
+  description: SUMMARY,
+  alternates: {
+    canonical: "https://laminar.cajaun.com/examples",
+  },
+  openGraph: {
+    title: "Laminar Examples",
+    description: SUMMARY,
+    url: "https://laminar.cajaun.com/examples",
+  },
 };
 
-export default function LaminarExamplesPage() {
+export default async function LaminarExamplesPage() {
+  const base = await getLaminarBase();
+
   return (
-    <LaminarDocsArticle>
-      <ExamplesDocs />
-    </LaminarDocsArticle>
+    <LaminarDocsShell
+      title="Examples"
+      intro={<p>{SUMMARY}</p>}
+      nav={{
+        label: "Previous",
+        title: "Documentation",
+        href: base || "/",
+        align: "left",
+      }}
+    >
+      <LaminarExamples />
+    </LaminarDocsShell>
   );
 }

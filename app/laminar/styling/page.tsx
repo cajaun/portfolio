@@ -1,16 +1,5 @@
-import type { Metadata } from "next";
-import LaminarDocsArticle from "@/components/laminar/docs-article";
-import StylingDocs from "@/components/laminar/docs/styling.mdx";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Laminar Styling",
-  description: "Styling, alignment, and layout options for Laminar.",
-};
-
-export default function LaminarStylingPage() {
-  return (
-    <LaminarDocsArticle>
-      <StylingDocs />
-    </LaminarDocsArticle>
-  );
+export default function LaminarLegacyPage() {
+  redirect("/laminar#styling");
 }

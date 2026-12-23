@@ -1,14 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const LAMINAR_HOST = "laminar.cajaun.com";
-const LAMINAR_ROUTES: Record<string, string> = {
-  "/": "/laminar",
-  "/api": "/laminar/api",
-  "/variants": "/laminar/variants",
-  "/styling": "/laminar/styling",
-  "/motion": "/laminar/motion",
-  "/guides": "/laminar/guides",
-  "/examples": "/laminar/examples",
+
+const LAMINAR_SECTIONS: Record<string, string> = {
+  "/api": "api-reference",
+  "/variants": "variants",
+  "/styling": "styling",
+  "/motion": "motion",
+  "/guides": "variants",
 };
 
 export function middleware(request: NextRequest) {
@@ -16,12 +15,25 @@ export function middleware(request: NextRequest) {
   const host = forwardedHost ?? request.headers.get("host") ?? "";
   const hostname = host.split(":")[0].toLowerCase();
 
-  const rewritePath = LAMINAR_ROUTES[request.nextUrl.pathname];
+  if (hostname !== LAMINAR_HOST) {
+    return NextResponse.next();
+  }
 
-  if (hostname === LAMINAR_HOST && rewritePath) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname === "/" || pathname === "/examples") {
     const url = request.nextUrl.clone();
-    url.pathname = rewritePath;
+    url.pathname = pathname === "/" ? "/laminar" : "/laminar/examples";
     return NextResponse.rewrite(url);
+  }
+
+  const section = LAMINAR_SECTIONS[pathname];
+
+  if (section) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.hash = section;
+    return NextResponse.redirect(url, 308);
   }
 
   return NextResponse.next();

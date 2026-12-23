@@ -1,84 +1,128 @@
-<section id="examples" className="mb-16 scroll-mt-20 px-6">
+import { LaminarVideoPreview } from "@/components/blog/previews/laminar";
 
-<h1 className="mb-4 text-[32px] font-semibold leading-tight text-black dark:text-white">Examples</h1>
+<section id="words" className="mb-16 scroll-mt-20 px-2">
 
-<p className="font-medium leading-6 tracking-[-0.1px] text-gray-200 dark:text-gray-100">
-Copy these as starting points and adjust the motion or styles to fit the surrounding interface.
-</p>
+## Words
 
-</section>
+A standalone word with a fixed width, centered and morphing on a smooth spring.
 
-<section id="button-state" className="mb-16 scroll-mt-20 px-6">
-
-<h2 className="mb-4 text-[20px] font-semibold text-black dark:text-white">Button state</h2>
+<LaminarVideoPreview demo="word-example" />
 
 ```tsx
-import { useState } from "react";
-import { Pressable } from "react-native";
-import Laminar from "react-native-laminar";
-
-export function SaveButton() {
-  const [saved, setSaved] = useState(false);
-
-  return (
-    <Pressable onPress={() => setSaved(true)}>
-      <Laminar
-        text={saved ? "Saved" : "Save changes"}
-        animationPreset="smooth"
-      />
-    </Pressable>
-  );
-}
+<Laminar
+  text={word}
+  autoSize={false}
+  animationPreset="smooth"
+  align="center"
+  fontSize={40}
+  clipToBounds={false}
+/>
 ```
 
 </section>
 
-<section id="balance" className="mb-16 scroll-mt-20 px-6">
+<section id="button" className="mb-16 scroll-mt-20 px-2">
 
-<h2 className="mb-4 text-[20px] font-semibold text-black dark:text-white">Balance</h2>
+## Button
+
+A button that measures its label, swaps in a spinner while it works and a check once it finishes.
+
+<LaminarVideoPreview demo="button-example" />
 
 ```tsx
-import Laminar from "react-native-laminar";
-
-export function Balance({ amount }: { amount: number }) {
-  const value = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(amount);
-
-  return (
-    <Laminar
-      text={value}
-      variant="number"
-      align="right"
-      fontSize={32}
-      animationPreset="snappy"
-    />
-  );
-}
+<Pressable
+  style={{
+    borderRadius: 36,
+    paddingHorizontal: 28,
+    paddingVertical: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  }}
+>
+  <Laminar
+    text={status}
+    autoSize
+    leading={{
+      "Running Simulation": <ActivityIndicator color="#ffffff" />,
+      "Simulation Done!": (
+        <SymbolView name="checkmark.circle.fill" size={32} tintColor="#ffffff" />
+      ),
+    }}
+    leadingGap={4}
+    animationPreset="default"
+    clipToBounds={false}
+    style={{ color: "#ffffff", fontSize: 32 }}
+  />
+</Pressable>
 ```
 
 </section>
 
-<section id="score-reel" className="mb-6 scroll-mt-20 px-6">
+<section id="numbers" className="mb-16 scroll-mt-20 px-2">
 
-<h2 className="mb-4 text-[20px] font-semibold text-black dark:text-white">Score reel</h2>
+## Numbers
+
+A price that grows and shrinks while each digit holds its lane.
+
+<LaminarVideoPreview demo="number-example" />
 
 ```tsx
-import Laminar from "react-native-laminar";
+<Laminar
+  text={price}
+  variant="number"
+  animationPreset="default"
+  fontSize={62}
+  clipToBounds={false}
+  containerStyle={{ alignSelf: "center" }}
+  style={{ fontVariant: ["tabular-nums"], textAlign: "center" }}
+/>
+```
 
-export function Score({ score }: { score: number }) {
-  return (
-    <Laminar
-      text={score}
-      variant="slots"
-      fontSize={44}
-      fontStyle={{ fontVariant: ["tabular-nums"] }}
-      animationPreset="bouncy"
-      clipToBounds
-    />
-  );
-}
+</section>
+
+<section id="slots" className="mb-16 scroll-mt-20 px-2">
+
+## Slots
+
+The same price on slot reels, with the edge fade turned on.
+
+<LaminarVideoPreview demo="slot-example" />
+
+```tsx
+<Laminar
+  text={price}
+  variant="slots"
+  animationPreset="smooth"
+  shadow
+  autoSize
+  clipToBounds={false}
+  fontSize={62}
+  containerStyle={{ alignSelf: "center" }}
+  style={{ fontVariant: ["tabular-nums"], textAlign: "center" }}
+/>
+```
+
+</section>
+
+<section id="number-ticker" className="mb-6 scroll-mt-20 px-2">
+
+## Number ticker
+
+A balance that climbs in ticker mode. Only the digits that change refresh.
+
+<LaminarVideoPreview demo="ticker-example" />
+
+```tsx
+<Laminar
+  text={balance}
+  variant="number"
+  numberMode="ticker"
+  animationPreset="ticker"
+  fontSize={64}
+  autoSize
+  align="center"
+  containerStyle={{ alignSelf: "center" }}
+/>
 ```
 
 </section>

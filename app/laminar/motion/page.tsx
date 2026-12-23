@@ -1,16 +1,5 @@
-import type { Metadata } from "next";
-import LaminarDocsArticle from "@/components/laminar/docs-article";
-import MotionDocs from "@/components/laminar/docs/motion.mdx";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Laminar Motion",
-  description: "Animation presets, duration, and stagger options for Laminar.",
-};
-
-export default function LaminarMotionPage() {
-  return (
-    <LaminarDocsArticle>
-      <MotionDocs />
-    </LaminarDocsArticle>
-  );
+export default function LaminarLegacyPage() {
+  redirect("/laminar#motion");
 }

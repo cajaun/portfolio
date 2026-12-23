@@ -1,16 +1,5 @@
-import type { Metadata } from "next";
-import LaminarDocsArticle from "@/components/laminar/docs-article";
-import VariantsDocs from "@/components/laminar/docs/variants.mdx";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Laminar Variants",
-  description: "Text, number, and slots variants for Laminar.",
-};
-
-export default function LaminarVariantsPage() {
-  return (
-    <LaminarDocsArticle>
-      <VariantsDocs />
-    </LaminarDocsArticle>
-  );
+export default function LaminarLegacyPage() {
+  redirect("/laminar#variants");
 }

@@ -2,42 +2,47 @@ export const metadata = {
   title: "Building a Morphing Text Component",
   publishedAt: "May 10, 2026",
   summary:
-    "How I built a character-level morphing text component for React Native, from grapheme splitting and identity tracking to number lanes, motion, and auto-sizing.",
+    "How I built a morphing text component for React Native, from grapheme splitting and glyph identity to number lanes, slot reels, measured widths and leading icons.",
+  blurb: "Morphing text for React Native",
 };
 
 import { LaminarVideoPreview } from "@/components/blog/previews/laminar";
 
+export const Caption = ({ children }) => (
+  <div className="mt-4 flex w-full select-none items-center justify-center text-center">
+    <p className="text-center text-[13px] text-gray-200 dark:text-gray-100">
+      {children}
+    </p>
+  </div>
+);
+
 <section className="mb-16 px-2">
 
-Text changes on screen constantly. A counter ticks up. A price updates. A button label moves from `Send Request` to `Sending Request` to `Request Sent!`. A word shifts from `Laminar` to `Linear` to `Lamina`.
+Text on a screen changes all the time. A counter ticks up, a price updates and a button label moves from `Run Simulation` to `Running Simulation` to `Simulation Done!`. Most interfaces swap the old string for the new one in a single frame, so you see the result and miss the change itself. For a price or a score, that change is the part worth seeing.
 
-Most interfaces handle this by swapping the old string for the new one in a single frame. The user sees the result but misses the path between the two values. For something like a price or a score, that path is the whole point. Seeing a number grow tells you more than seeing its final value.
+Laminar is a React Native component that keeps the change on screen. As the value updates, the characters both values share hold their place, new ones enter, old ones leave, and the container width follows along.
 
-A morphing text component keeps that path visible. As the string changes, individual characters enter, exit, and shift position, and the container width follows along.
+<LaminarVideoPreview demo="intro" />
 
-<LaminarVideoPreview
-  demo="montage-demo"
-/>
-
-The public API is one prop.
+The public API starts with one prop.
 
 ```tsx
-<Laminar text="$1,234.56" />
+<Laminar text="$1,234" />
 ```
 
-Behind that prop is a chain of decisions. Split the string into visible units. Decide which units survived from the previous value. Give surviving units stable keys. Animate entering and exiting units. Measure the next string. Animate the container width to match. Each decision exists because text has shape, identity, and layout, and each one needs to be solved correctly before the next one makes sense.
+Behind that prop sits a chain of decisions. The component splits the string into visible units and works out which units survived from the previous value. Survivors keep their keys and everything else animates in or out. Then it measures the next string and moves the container to fit. The sections below follow that chain, with a recording from the example app for each step.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Text Is Displayed In Graphemes
+## Text Is Made Of Graphemes
 
-The first problem is splitting. The obvious approach is to treat the string as an array and split by index. For basic Latin text that works fine. For anything else, it quietly breaks.
+The first problem is splitting. Treating the string as an array and splitting by index works for plain Latin text and breaks on almost everything else.
 
-JavaScript strings are sequences of UTF-16 code units, not visible characters. An emoji like `"👋"` occupies two code units. An accented character like `"é"` can be stored as a single precomposed code point or as a base letter followed by a combining mark. Splitting by index cuts these apart, and the component ends up trying to animate half an emoji.
+JavaScript strings are sequences of UTF-16 code units. An emoji like `👋` takes two code units, and an accented `é` can be a single code point or a base letter followed by a combining mark. Splitting by index cuts these apart, and the component ends up animating half an emoji.
 
-The correct unit for animation is a grapheme cluster, the thing a person perceives as a single character. `Intl.Segmenter` segments a string into exactly those units.
+The unit a person reads as one character is a grapheme cluster, and `Intl.Segmenter` splits a string into those units.
 
 ```ts
 const graphemeSegmenter =
@@ -57,56 +62,40 @@ export const splitDisplayUnits = (input: string): string[] => {
 };
 ```
 
-The fallback uses `Array.from`, which handles surrogate pairs even though it misses some combining sequences. Most environments support `Intl.Segmenter` at this point, but the fallback is there for the ones that don't.
-
-There is one more normalization worth doing. React Native text layout can measure plain spaces in ways that make animated widths drift slightly. Swapping them for non-breaking spaces keeps the measurement accurate.
+The fallback uses `Array.from`, which keeps surrogate pairs together but misses some combining sequences. One more swap keeps measurement honest. React Native can measure a plain space with a different width than it renders, so each space becomes a non-breaking space before it reaches the screen.
 
 ```ts
 export const normalizeDisplayUnit = (unit: string) =>
   unit === " " ? "\u00A0" : unit;
 ```
 
-With that, the component has display units it can reason about. The next problem is what to do when they change.
-
 </section>
 
 <section className="mb-16 px-2">
 
-## Text Identity Uses LCS
+## Matching Glyphs Keep Their Keys
 
-A glyph that survives a value change should keep its key. A glyph that is new should receive a fresh one. This matters because React uses keys to decide whether to keep a node mounted or replace it, and Reanimated uses mount and unmount to trigger entering and exiting animations. Give a surviving glyph a new key and it animates out and back in for no reason. Give a new glyph a stale key and it never enters at all.
-
-For text, the right way to find surviving glyphs is the Longest Common Subsequence algorithm. LCS finds the largest set of units, in order, that appears in both the previous string and the next string. Those matched units keep their keys, and the reconciler assigns fresh ones to everything else.
+A glyph that survives a change should keep its key, and a new glyph should get a fresh one. React uses keys to decide whether a node stays mounted, and Reanimated runs its enter and exit animations on mount and unmount. A survivor with a new key animates out and back in for no reason, and a new glyph with a stale key never enters.
 
 <LaminarVideoPreview
-  demo="lcs"
-  footnote={
-    <div className="mt-4 flex w-full select-none items-center justify-center text-center">
-      <p className="text-center text-[13px] text-gray-200 dark:text-gray-100">
-        Without LCS every glyph exits and re-enters. With it, matching glyphs hold position
-      </p>
-    </div>
-  }
+  demo="text-identity"
+  footnote={<Caption>Matching glyphs stay in place. The lower row shows the word as a single run</Caption>}
 />
 
-The algorithm has two phases. The first builds a table. The second backtracks through it to recover the matched pairs.
-
-The table is a `(previousLength + 1) × (nextLength + 1)` grid of integers. Each cell `dp[i][j]` stores the length of the longest common subsequence of the first `i` units of the previous string and the first `j` units of the next string. The extra row and column of zeros act as a base case: an empty prefix matches nothing.
+The reconciler starts with the cheap cases. It walks in from both ends and hands the old keys to any shared prefix and suffix. `Laminar` and `Lamina` share six letters at the front, so those keep their keys before any real work starts.
 
 ```ts
-const previousLength = previousUnits.length;
-const nextLength = nextUnits.length;
-
-if (previousLength === 0 || nextLength === 0) {
-  return [];
+while (
+  sharedPrefixLength < previousLength &&
+  sharedPrefixLength < nextLength &&
+  previousUnits[sharedPrefixLength] === nextUnits[sharedPrefixLength]
+) {
+  nextGlyphKeys[sharedPrefixLength] = previousKeys[sharedPrefixLength];
+  sharedPrefixLength += 1;
 }
-
-const dp = Array.from({ length: previousLength + 1 }, () =>
-  new Array<number>(nextLength + 1).fill(0)
-);
 ```
 
-Filling the table is a nested loop. When the two units at position `i` and `j` match, the cell inherits the value from the diagonal, meaning the longest subsequence extended by one. When they differ, the cell takes the larger of the two neighbors above and to the left, meaning the best subsequence reachable without using the current unit from either string.
+The middle that is left goes through the Longest Common Subsequence algorithm. LCS finds the largest set of units that appear in both strings in the same order. It fills a table where each cell holds the length of the longest match between two prefixes, then walks back from the corner to recover the matched pairs.
 
 ```ts
 for (let previousIndex = 1; previousIndex <= previousLength; previousIndex += 1) {
@@ -114,58 +103,12 @@ for (let previousIndex = 1; previousIndex <= previousLength; previousIndex += 1)
     dp[previousIndex][nextIndex] =
       previousUnits[previousIndex - 1] === nextUnits[nextIndex - 1]
         ? dp[previousIndex - 1][nextIndex - 1] + 1
-        : Math.max(
-            dp[previousIndex - 1][nextIndex],
-            dp[previousIndex][nextIndex - 1]
-          );
+        : Math.max(dp[previousIndex - 1][nextIndex], dp[previousIndex][nextIndex - 1]);
   }
 }
 ```
 
-Once the table is full, the algorithm starts at the bottom-right corner and walks backward. Matching units at the current position get added to the result. Mismatches get resolved by stepping toward whichever neighbor holds the larger value, which traces the path that produced the longest subsequence.
-
-```ts
-const pairs: [number, number][] = [];
-let previousIndex = previousLength;
-let nextIndex = nextLength;
-
-while (previousIndex > 0 && nextIndex > 0) {
-  if (previousUnits[previousIndex - 1] === nextUnits[nextIndex - 1]) {
-    pairs.push([previousIndex - 1, nextIndex - 1]);
-    previousIndex -= 1;
-    nextIndex -= 1;
-    continue;
-  }
-
-  if (dp[previousIndex - 1][nextIndex] > dp[previousIndex][nextIndex - 1]) {
-    previousIndex -= 1;
-  } else {
-    nextIndex -= 1;
-  }
-}
-
-pairs.reverse();
-return pairs;
-```
-
-The pairs come out in reverse order from the backtrack, so a final `reverse()` puts them back in string order before the reconciler assigns keys.
-
-Running LCS on the full string every update would work, but the reconciler trims shared prefixes and suffixes first. If `"hello"` becomes `"helloo"`, the first five characters are identical and there is nothing for LCS to solve. Stripping the obvious matches upfront keeps the algorithm fast and produces cleaner key assignments for the changed middle.
-
-```ts
-while (
-  sharedPrefixLength < previousUnits.length &&
-  sharedPrefixLength < nextUnits.length &&
-  previousUnits[sharedPrefixLength] === nextUnits[sharedPrefixLength]
-) {
-  nextGlyphKeys[sharedPrefixLength] =
-    previousKeys[sharedPrefixLength] ?? `${namespace}:c${nextSeed++}`;
-
-  sharedPrefixLength += 1;
-}
-```
-
-Each key is namespaced per component instance using `useId`, so two instances rendering the same string do not share keys and do not interfere with each other's animations.
+Each matched pair copies its old key across, and any unit left without a key gets a fresh one from a counter. In `Laminar` to `Linear`, the `L`, `i`, `n`, `a` and `r` survive, so the `m` and one `a` leave and the `e` enters while the rest hold still.
 
 </section>
 
@@ -173,22 +116,18 @@ Each key is namespaced per component instance using `useId`, so two instances re
 
 ## Numbers Need Lanes
 
-Numbers look like text but they follow different rules. When `$1,234` changes to `$12,345`, the `4` stays in the ones column, the `3` stays in the tens column, and the `2` stays in the hundreds column. The number grew on the left side. Text-based LCS reads left to right and would match the wrong digits to the wrong lanes, producing animations that make no visual sense.
-
-The numeric reconciler treats the value as a column-aligned structure instead. It splits the string into a lead section, the currency symbol or any prefix before the digits, and a tail section containing the digits, separators, and signs. The tail gets padded on the left so both the previous value and the next value share the same column positions from the right.
+Numbers look like text and follow different rules. Going from `$1,234` to `$12,345` keeps the `4` in the ones column and the `3` in the tens column, and the number grows on the left. LCS reads from the left and would pair digits with the wrong columns.
 
 <LaminarVideoPreview
-  demo="number-lane"
-  footnote={
-    <div className="mt-4 flex w-full select-none items-center justify-center text-center">
-      <p className="text-center text-[13px] text-gray-200 dark:text-gray-100">
-        The ones column stays fixed. New digits enter from the left as the number grows
-      </p>
-    </div>
-  }
+  demo="number-lanes"
+  footnote={<Caption>Each digit keeps its lane as the value changes</Caption>}
 />
 
+The numeric reconciler splits the value at the first digit. The part before it holds prefixes like `$`, and the tail holds the digits and separators. The tail gets padded on the left so the old and new values share their column positions from the right.
+
 ```ts
+const laneCount = Math.max(previousTailUnits.length, nextTailUnits.length);
+
 const leftPaddedPreviousUnits = [
   ...Array<string>(Math.max(0, laneCount - previousTailUnits.length)).fill(""),
   ...previousTailUnits,
@@ -200,198 +139,100 @@ const leftPaddedNextUnits = [
 ];
 ```
 
-Once the columns line up, key assignment is straightforward. A lane keeps its key when the unit in that column stayed the same. A changed column gets a new key and animates in.
-
-The reconciler also derives a travel direction by parsing the numeric magnitude of both values and comparing them.
+Once the columns line up, a lane keeps its key when its digit stayed the same, and a changed lane gets a new key and animates. The reconciler also reads the size of both values and compares them, so rising numbers slide their digits up and falling numbers slide them down.
 
 ```ts
-const deriveFlowDirection = (
-  previousValue: string,
-  nextValue: string
-): NumericFlowDirection =>
+const deriveFlowDirection = (previousValue: string, nextValue: string) =>
   Math.sign(
     readNumericMagnitude(nextValue) - readNumericMagnitude(previousValue)
-  ) as NumericFlowDirection;
+  );
 ```
 
-Increasing values slide their digits up. Decreasing values slide them down. The reader understands the direction of the change before reading a single digit, which is the whole point of animating numbers rather than swapping them.
+You can tell the direction of a change before you read a single digit, and that direction is the reason to animate a number in the first place.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## The Animation Layer Has Two Jobs
+## Slots Roll Through A Window
 
-React Native Reanimated gives each animated component three hooks: `entering` runs when it mounts, `exiting` runs when it unmounts, and `layout` runs when a mounted component shifts position or size. The component builds a motion recipe from each preset and threads it through every layer of the tree, so the same timing configuration drives glyph opacity, glyph translation, and container width all at once.
-
-Enter and exit transitions run on the UI thread. The `"worklet"` directive tells the Metro bundler to serialize the function for that context. Inside a worklet, the function can read shared values and call Reanimated animation primitives, but it cannot touch JS-thread state.
-
-```ts
-export const createShiftTransition = ({
-  delayMs = 0,
-  durationMs,
-  easing,
-  fromOpacity,
-  toOpacity,
-  fromTranslateY,
-  toTranslateY,
-  fromScale,
-  toScale,
-}: TransitionParams): EntryExitAnimationFunction => {
-  return () => {
-    "worklet";
-
-    const animate = (toValue: number) =>
-      delayMs > 0
-        ? withDelay(delayMs, withTiming(toValue, { duration: durationMs, easing }))
-        : withTiming(toValue, { duration: durationMs, easing });
-
-    return {
-      initialValues: {
-        opacity: fromOpacity,
-        transform: [{ translateY: fromTranslateY }, { scale: fromScale }],
-      },
-      animations: {
-        opacity: animate(toOpacity),
-        transform: [
-          { translateY: animate(toTranslateY) },
-          { scale: animate(toScale) },
-        ],
-      },
-    };
-  };
-};
-```
-
-Number lanes use one extra pattern that is worth understanding on its own. Each lane renders a hidden probe text node and an absolutely positioned animated token on top of it. The probe is invisible, but it holds the lane's width in the normal layout flow. The token is what the user sees animating in and out.
+Lanes decide where each digit sits. Slot reels change how a digit moves inside its lane. Each column becomes a vertical wheel of digits behind a fixed window, and a change rolls the wheel to the new digit.
 
 <LaminarVideoPreview
-  demo="probe-token"
-  footnote={
-    <div className="mt-4 flex w-full select-none items-center justify-center text-center">
-      <p className="text-center text-[13px] text-gray-200 dark:text-gray-100">
-        The invisible probe holds the lane width while the visible token animates in and out
-      </p>
-    </div>
-  }
+  demo="slot-reels"
+  footnote={<Caption>Each digit rolls through a fixed window</Caption>}
 />
 
-```tsx
-<Animated.View layout={motionRecipe.layoutTransition} style={laneStyle}>
-  <Text style={[textStyle, { opacity: 0 }]}>{unit}</Text>
-
-  <Animated.Text
-    key={`token:${tokenKey}`}
-    entering={enterTransition}
-    exiting={exitTransition}
-    style={[textStyle, { position: "absolute", top: 0, left: 0 }]}
-  >
-    {unit}
-  </Animated.Text>
-</Animated.View>
-```
-
-The probe owns layout and the token owns motion. Without this split, the lane would collapse to zero width while the outgoing digit is still fading out, and the row would shift before the animation finishes. The probe keeps the space reserved for the full duration of the transition.
-
-</section>
-
-<section className="mb-16 px-2">
-
-## Motion Changes The Feel
-
-The preset names and spring values were inspired by [Calligraph](https://calligraph.raphaelsalaja.com/), Raphael Salaja's morphing text library for the web. The library ships four presets: `default`, `smooth`, `snappy`, and `bouncy`. Each produces a different character without changing any of the identity or layout logic.
+A reel cannot store its position as the digit itself. A rising value that goes from `9` to `0` has to roll forward one step, and storing the digit would roll it back nine. Each lane keeps a running position, and every change adds the shortest step in the direction the number is travelling.
 
 ```ts
-export const MOTION_PRESETS = {
-  default: {
-    duration: 0.38,
-    ease: [0.19, 1, 0.22, 1],
-  },
-  smooth: {
-    type: "spring",
-    duration: 0.4,
-    bounce: 0,
-  },
-  snappy: {
-    type: "spring",
-    duration: 0.35,
-    bounce: 0.15,
-  },
-  bouncy: {
-    type: "spring",
-    duration: 0.5,
-    bounce: 0.3,
-  },
-};
+if (direction > 0) {
+  digitDelta =
+    digit >= previousDigit
+      ? digit - previousDigit
+      : 10 - previousDigit + digit;
+} else if (direction < 0) {
+  digitDelta =
+    previousDigit >= digit
+      ? -(previousDigit - digit)
+      : -(10 - digit + previousDigit);
+} else {
+  digitDelta = digit - previousDigit;
+}
+
+cumulativeRef.current += digitDelta;
 ```
 
-`default` uses a cubic bezier curve that covers most of the distance quickly and decelerates into place without any overshoot. It is a good fit for text that needs to feel clean and neutral. The spring presets model a damped harmonic oscillator. `smooth` is critically damped, meaning it reaches the target without overshooting at all. `snappy` adds a small overshoot that makes counters and prices feel responsive. `bouncy` pushes the overshoot further and works well for playful labels and button states.
+That running position keeps growing while the value keeps rising, and the reel only renders a fixed band of positions. Near the edge of the band, the lane subtracts whole turns of ten from the target and from the live shared value in the same frame. The digit on screen stays where it is, and the reel has room to keep rolling.
 
-One rule applies to all four presets: layout transitions always use timing, even when glyphs use a spring. A spring that overshoots its target width can push visible content outside the measured container bounds before snapping back. Timing keeps the container width reflow predictable, while the spring character lives in the individual glyphs.
+```ts
+if (target < REEL_MIN + 4 || target > REEL_MAX - 4) {
+  const shift = Math.floor(target / 10) * 10;
+
+  if (shift !== 0) {
+    target -= shift;
+    cumulativeRef.current = target;
+    current.value -= shift;
+  }
+}
+```
+
+Prefixes like `$` and separators like `,` stay outside the reels as ordinary glyphs, so only the digits roll and the punctuation keeps its place beside them.
 
 </section>
 
 <section className="mb-16 px-2">
 
-## Width Needs Measurement
+## The Width Follows The Content
 
-`Send Request` and `Sending Request` do not occupy the same space. A container that snaps to the new width instantly undermines the glyph animation, because the frame jumps before the characters have moved. A container that stays at the old width clips the new string partway through the transition.
-
-The component solves this by measuring the incoming string before it renders. A hidden text node with `opacity: 0` renders the next value at the same font size and style as the live content. Its measured width drives a shared value through the same timing configuration as everything else, so the container follows the content at the same pace.
+`Run Simulation` and `Running Simulation` take up different amounts of space. A container that snaps to the new width jumps before the glyphs have moved, and a container that holds the old width clips the new string halfway through.
 
 <LaminarVideoPreview
-  demo="auto-size"
-  footnote={
-    <div className="mt-4 flex w-full select-none items-center justify-center text-center">
-      <p className="text-center text-[13px] text-gray-200 dark:text-gray-100">
-        The container width follows the string on the same timing curve as the glyphs
-      </p>
-    </div>
-  }
+  demo="auto-size-button"
+  footnote={<Caption>The measured boundary follows the content</Caption>}
 />
 
+Laminar measures the next value before it shows it. A hidden copy renders the incoming text in the same style, and its layout width drives a shared value. The first measurement snaps into place so the component does not grow from zero on mount. Every measurement after that runs through the active motion recipe, so the container moves on the same curve as the glyphs.
+
 ```ts
-export const useInlineAutoWidth = ({ enabled, driveToWidth }: Params) => {
-  const widthValue = useSharedValue(0);
-  const measuredWidthRef = useRef<number | null>(null);
-  const bootstrappedRef = useRef(false);
-  const [hasBootstrappedWidth, setHasBootstrappedWidth] = useState(false);
+const applyWidth = (nextWidth: number) => {
+  if (measuredWidthRef.current === nextWidth) {
+    return;
+  }
 
-  const captureLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      if (!enabled) return;
+  measuredWidthRef.current = nextWidth;
 
-      const nextWidth = Math.max(0, Math.ceil(event.nativeEvent.layout.width));
+  if (!bootstrappedRef.current) {
+    bootstrappedRef.current = true;
+    widthValue.value = nextWidth;
+    return;
+  }
 
-      if (measuredWidthRef.current === nextWidth) return;
-
-      measuredWidthRef.current = nextWidth;
-
-      if (!bootstrappedRef.current) {
-        bootstrappedRef.current = true;
-        widthValue.value = nextWidth;
-        setHasBootstrappedWidth(true);
-        return;
-      }
-
-      widthValue.value = driveToWidth(nextWidth);
-    },
-    [driveToWidth, enabled, widthValue]
-  );
-
-  const animatedWidthStyle = useAnimatedStyle(
-    () =>
-      enabled && hasBootstrappedWidth ? { width: widthValue.value } : {},
-    [enabled, hasBootstrappedWidth]
-  );
-
-  return { captureLayout, animatedWidthStyle };
+  widthValue.value = driveToWidth(nextWidth);
 };
 ```
 
-The first measurement snaps directly into place rather than animating from zero. This prevents the container from sliding in on the initial render when no change has occurred yet. Every measurement after that runs through `driveToWidth`, which comes from the active motion recipe and keeps the width animation synchronized with the glyph animation.
-
-The hidden node needs to stay out of the accessibility tree so screen readers only encounter the live content, not its invisible twin.
+Each measurement is stored under a key built from the value, the font and the leading content. A label that returns to a width it has shown before reads the cached number and moves toward it right away, without waiting for the hidden copy to lay out again. The hidden copy stays out of the accessibility tree, so screen readers only find the visible text.
 
 ```tsx
 accessibilityElementsHidden
@@ -402,104 +243,113 @@ importantForAccessibility="no-hide-descendants"
 
 <section className="mb-16 px-2">
 
+## Icons Belong To The Value
+
+Buttons often change more than their label. `Continue` becomes `Confirm` with a Face ID glyph beside it. If the icon lives outside the component, it snaps in while the text morphs, and the measured width no longer matches the row.
+
+<LaminarVideoPreview
+  demo="single-icon"
+  footnote={<Caption>The icon follows its matching word</Caption>}
+/>
+
+The fix is to make the icon part of the value. The `leading` prop takes an element or a map keyed by the text it belongs to. The component looks the current value up in the map before it measures anything, and the value becomes the key for the icon.
+
+```tsx
+const leadingMap = isLeadingMap(leading) ? leading : undefined;
+const resolvedLeading = leadingMap
+  ? leadingMap[resolvedValue]
+  : leading;
+const resolvedLeadingKey = leadingMap ? resolvedValue : leadingKey;
+```
+
+Keying the icon by value gives it the same identity rules as a glyph. A new value with a new icon unmounts the old one and mounts the next, so Reanimated runs the exit and the enter. A value with no entry renders nothing, and the icon fades out on the way back to a plain label.
+
+<LaminarVideoPreview
+  demo="multi-icon"
+  footnote={<Caption>The icons follow their matching simulation states</Caption>}
+/>
+
+With a spinner for `Running Simulation` and a check for `Simulation Done!`, the button changes icon and label in one motion. The leading element renders in the same row as the glyphs, with its own enter and exit transitions built from the same recipe.
+
+```tsx
+<Animated.View
+  key={`leading:${String(leadingKey ?? "default")}`}
+  entering={elementEnterTransition ?? enterTransition}
+  exiting={elementExitTransition ?? exitTransition}
+  style={leadingGap > 0 ? { marginRight: leadingGap } : undefined}
+>
+  {leading}
+</Animated.View>
+```
+
+The hidden measurement copy renders the icon too, with the same gap, so the button measures the icon and the text as one width and grows around both together.
+
+</section>
+
+<section className="mb-16 px-2">
+
+## Motion Changes The Feel
+
+The preset names and spring values come from [Calligraph](https://calligraph.raphaelsalaja.com/), Raphael Salaja's morphing text library for the web. Laminar ships five presets, and each one changes the character of a transition without touching identity or layout.
+
+```ts
+export const MOTION_PRESETS = {
+  default: { duration: 0.38, ease: [0.19, 1, 0.22, 1] },
+  smooth: { type: "spring", duration: 0.4, bounce: 0 },
+  snappy: { type: "spring", duration: 0.35, bounce: 0.15 },
+  bouncy: { type: "spring", duration: 0.5, bounce: 0.3 },
+  ticker: { duration: 0.3, ease: [0.33, 1, 0.68, 1] },
+};
+```
+
+`default` covers most of the distance early and settles without overshoot, which suits neutral text. `smooth` is a spring that reaches its target without overshooting. `snappy` adds a small overshoot that makes prices and counters feel responsive, and `bouncy` pushes further for playful labels. `ticker` is a short ease-out for live numbers that refresh in place, where an overshoot would read as noise.
+
+One rule holds for every preset. Layout transitions run on timing even when the glyphs use a spring. A spring that overshoots its width can push content past the measured bounds before it settles, so the spring lives in the glyphs and the layout stays predictable.
+
+</section>
+
+<section className="mb-16 px-2">
+
 ## The API Stays Small
 
-With all of that in place, the public API stays narrow because the component handles its own rules.
+With all of that inside the component, the props stay few.
 
 ```tsx
-<Laminar text="$1,234.56" variant="number" fontSize={32} />
 <Laminar text={label} animationPreset="snappy" />
-<Laminar text={score} variant="number" animationPreset="bouncy" />
+<Laminar text="$1,234" variant="number" />
+<Laminar text="$2,459.70" variant="number" numberMode="ticker" />
+<Laminar text={value} variant="slots" shadow />
+<Laminar text={status} leading={icons} leadingGap={4} />
 ```
 
-`variant="text"` uses LCS key reconciliation. `variant="number"` uses right-aligned lane reconciliation and directional digit travel. `autoSize` runs the measurement probe and animates the container width. `clipToBounds` controls whether glyphs can travel outside the viewport during transitions. `animationPreset` switches the motion character without touching any of the identity logic.
+`variant` picks the reconciler. Text uses the prefix, suffix and LCS pass, numbers use right-aligned lanes, and slots roll those lanes through reels. `numberMode` switches the number variant between morphing, an in-place ticker and slot reels. `leading` adds an icon keyed by value, and `autoSize` turns the measured width on or off.
 
-The root component wires the layers together and keeps each one from knowing about the others. The setup phase resolves the motion recipe, text style, and auto-width driver from the incoming props.
+The root component resolves the leading content, the motion recipes and the auto-width driver, then hands each run the same recipe.
 
 ```tsx
-export const Laminar = React.memo(function Laminar({
-  text,
-  variant = "text",
-  fontSize,
-  color,
-  className,
-  style,
-  containerClassName,
-  containerStyle,
-  fontStyle,
-  animationDuration,
-  animationPreset,
-  stagger = 0.02,
-  autoSize = true,
-  clipToBounds = false,
-}: Readonly<LaminarProps>) {
-  const resolvedValue = String(text ?? "");
-
-  const { motionRecipe, staggerMs } = useMorphMotion({
-    variant,
-    animationPreset,
-    animationDuration,
-    stagger,
-  });
-
-  const { textStyle } = useMorphTextStyle({
-    fontSize,
-    color,
-    fontStyle,
-    style,
-  });
-
-  const { captureLayout, animatedWidthStyle } = useInlineAutoWidth({
-    enabled: autoSize,
-    driveToWidth: motionRecipe.driveNumber,
-  });
+return (
+  <MorphViewport
+    autoSize={autoSize}
+    clipToBounds={clipToBounds}
+    animatedWidthStyle={animatedWidthStyle}
+    measurement={measurement}
+  >
+    {isSlotsVariant ? (
+      <NumericRunSwitch mode="slots" value={resolvedValue} shadow={shadow} />
+    ) : isTickerVariant ? (
+      <NumericRunSwitch mode="ticker" value={resolvedValue} />
+    ) : variant === "number" ? (
+      <NumberRun value={resolvedValue} motionRecipe={motionRecipe} />
+    ) : (
+      <TextRun value={resolvedValue} motionRecipe={motionRecipe} />
+    )}
+  </MorphViewport>
+);
 ```
 
-`useMorphMotion` picks the right preset, resolves any duration override, and returns the full recipe including the layout transition, enter and exit builders, and the number driver. `useInlineAutoWidth` receives `motionRecipe.driveNumber` directly so the container width animates on the same curve as the glyphs, without either hook knowing about the other.
+Every run also receives the resolved icon and its key, so the icon sits in the same row as the text whichever renderer draws it.
 
-The render phase passes the recipe down to the viewport and the appropriate run component.
-
-```tsx
-  return (
-    <MorphViewport
-      autoSize={autoSize}
-      clipToBounds={clipToBounds}
-      containerClassName={containerClassName}
-      containerStyle={containerStyle}
-      animatedWidthStyle={animatedWidthStyle}
-      measurement={
-        <Text onLayout={captureLayout} className={className} style={textStyle}>
-          {measuredValue}
-        </Text>
-      }
-    >
-      {variant === "number" ? (
-        <NumberRun
-          value={resolvedValue}
-          motionRecipe={motionRecipe}
-          fontSize={fontSize}
-          className={className}
-          textStyle={textStyle}
-          staggerMs={staggerMs}
-        />
-      ) : (
-        <TextRun
-          value={resolvedValue}
-          motionRecipe={motionRecipe}
-          className={className}
-          textStyle={textStyle}
-        />
-      )}
-    </MorphViewport>
-  );
-});
-```
-
-`MorphViewport` renders the hidden measurement node and the animated width container. `NumberRun` and `TextRun` each receive the same `motionRecipe` so every part of the component moves together.
-
-The `stagger` prop sequences glyph animations across the string. Each glyph's delay is its index multiplied by `staggerMs`. At the default of `0.02` seconds the stagger is barely perceptible, but enough to prevent the full string from changing in a single visual event. For numbers it creates a cascade across digit columns that reinforces the sense of place value shifting.
-
-One last detail: both `TextRun` and `NumberRun` skip entering animations on the first paint. Each tracks whether its value has changed since mount using a ref. Before the first update, the `entering` prop is `undefined`, and Reanimated treats `undefined` as no animation. The component settles into its initial value without any motion, and only begins morphing after the first update.
+One last detail covers the first paint. Each run tracks whether its value has changed since mount, and until it does, the enter transition stays `undefined`. Reanimated treats that as no animation, so the component settles into its first value without motion and starts morphing on the first update.
 
 </section>
 
@@ -507,8 +357,10 @@ One last detail: both `TextRun` and `NumberRun` skip entering animations on the 
 
 ## Closing
 
-The part I keep coming back to is that text changes carry meaning. A number going up feels different from a number going down. A label shifting from one state to another tells you something happened. Most interfaces throw that away in a single frame swap.
+Text changes carry meaning. A number going up feels different from a number going down, and a label moving from one state to the next tells you something happened. A single-frame swap throws that away.
 
-The component exists to keep it visible. That is the whole point of every decision in it, from the grapheme splitter to the probe to the motion recipe. The user should read the change, not just the result.
+Every part of Laminar exists to keep that change on screen, from the grapheme splitter to the reels to the measured width. The reader should see the change along with the result.
+
+The full documentation, with every prop and more examples, lives at [laminar.cajaun.com](https://laminar.cajaun.com).
 
 </section>

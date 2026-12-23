@@ -1,0 +1,558 @@
+import { LaminarVideoPreview } from "@/components/blog/previews/laminar";
+import DocsTable from "@/components/laminar/docs-table";
+
+export const Caption = ({ children }) => (
+  <div className="mt-4 flex w-full select-none items-center justify-center text-center">
+    <p className="text-center text-[13px] text-gray-200 dark:text-gray-100">
+      {children}
+    </p>
+  </div>
+);
+
+<section id="introduction" className="mb-16 scroll-mt-20 px-2">
+
+## Introduction
+
+Laminar is a morphing text component for React Native. As the value changes, the characters both values share hold their place, new characters enter, removed characters exit, and the container width follows on the same curve.
+
+<LaminarVideoPreview demo="intro" />
+
+The same component covers button labels, prices, live counters, slot reels and buttons with icons. You give it a value through `text`, and a `variant` prop decides how it moves.
+
+```tsx
+<Laminar text="$1,234" variant="number" />
+```
+
+</section>
+
+<section id="installation" className="mb-16 scroll-mt-20 px-2">
+
+## Installation
+
+Install Laminar with React Native Reanimated, which runs every animation in the component.
+
+```bash
+npm install react-native-laminar react-native-reanimated
+```
+
+The `shadow` prop for slot reels needs two more packages from your app.
+
+```bash
+npm install @react-native-masked-view/masked-view expo-linear-gradient
+```
+
+</section>
+
+<section id="usage" className="mb-16 scroll-mt-20 px-2">
+
+## Usage
+
+Import `Laminar` by name, pass a value through `text` and update it like any other piece of React state.
+
+```tsx
+import { useState } from "react";
+import { Button, View } from "react-native";
+import { Laminar } from "react-native-laminar";
+
+export default function Example() {
+  const [word, setWord] = useState("Laminar");
+
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+      <Laminar text={word} fontSize={40} style={{ color: "#000000" }} />
+      <Button
+        title="Morph"
+        onPress={() => setWord((w) => (w === "Laminar" ? "Linear" : "Laminar"))}
+      />
+    </View>
+  );
+}
+```
+
+Laminar skips the enter animation on first paint. The first value appears settled, and motion starts the next time the value changes.
+
+</section>
+
+<section id="text" className="mb-16 scroll-mt-20 px-2">
+
+## Text
+
+The text variant is the default. Laminar finds the longest run of characters the old and new value share and keeps those glyphs in place, so `Laminar` to `Linear` only animates the letters that changed.
+
+<LaminarVideoPreview
+  demo="text-identity"
+  footnote={<Caption>Matching glyphs stay in place as the word changes</Caption>}
+/>
+
+```tsx
+<Laminar
+  text={word}
+  autoSize
+  clipToBounds={false}
+  fontSize={62}
+/>
+```
+
+Without that matching, the whole word would exit and enter as one run. The lower row in the preview shows that version for comparison.
+
+</section>
+
+<section id="numbers" className="mb-16 scroll-mt-20 px-2">
+
+## Numbers
+
+The number variant splits the value into digit lanes and lines them up from the right. The ones and tens columns stay put as the value grows, and new digits enter on the left.
+
+<LaminarVideoPreview
+  demo="number-lanes"
+  footnote={<Caption>Each digit keeps its place as the value changes</Caption>}
+/>
+
+```tsx
+<Laminar
+  text={value}
+  variant="number"
+  fontSize={62}
+  style={{ fontVariant: ["tabular-nums"] }}
+/>
+```
+
+Keep the formatting the same between renders. Switching from `$1,234` to `1234` mid-session breaks the lanes apart, so format once and pass the string.
+
+### Number modes
+
+The `numberMode` prop picks how the number variant draws its digits.
+
+<DocsTable
+  head={["Mode", "Behaviour"]}
+  code={[0]}
+  rows={[
+    ["morph", "Digits morph between values inside their lanes. This is the default."],
+    ["ticker", "Changed digits refresh in place and unchanged digits stay still, with no reel or mask."],
+    ["slots", "The number renders with slot reels, the same as the slots variant."],
+  ]}
+/>
+
+### Ticker
+
+Ticker mode suits live prices and balances. Prefixes, separators and unchanged digits stay crisp, and `fractionScale` shrinks the decimal part relative to the main digits.
+
+```tsx
+<Laminar
+  text="$2,459.70"
+  variant="number"
+  numberMode="ticker"
+  fractionScale={0.66}
+/>
+```
+
+Pass formatted strings to keep details such as trailing zeros, like `12.34000000`.
+
+For updates driven by a gesture or an animation, hand Laminar a list of preformatted frames and a Reanimated shared index. It rounds the index to the nearest frame and clamps it to the list.
+
+```tsx
+import { useSharedValue } from "react-native-reanimated";
+import { Laminar } from "react-native-laminar";
+
+function AnimatedTicker() {
+  const values = ["$1.00", "$12.00", "$120.00"];
+  const index = useSharedValue(0);
+
+  return (
+    <Laminar
+      text={values[0]}
+      variant="number"
+      numberMode="ticker"
+      animatedText={{ index, values }}
+    />
+  );
+}
+```
+
+</section>
+
+<section id="slots" className="mb-16 scroll-mt-20 px-2">
+
+## Slots
+
+The slots variant rolls each digit through a vertical reel inside a fixed window. Prefixes and separators stay ordinary text around the reels.
+
+<LaminarVideoPreview
+  demo="slot-reels"
+  footnote={<Caption>Each digit rolls through a fixed window</Caption>}
+/>
+
+```tsx
+<Laminar
+  text={value}
+  variant="slots"
+  shadow
+  clipToBounds
+  fontSize={62}
+  style={{ fontVariant: ["tabular-nums"] }}
+/>
+```
+
+> Give slot digits tabular figures through `fontVariant`. Proportional digits have different widths, so the reels shift sideways as they roll.
+
+### Slot modes
+
+The `slotMode` prop changes how the reels move. It applies to `variant="slots"` and to `numberMode="slots"`.
+
+<DocsTable
+  head={["Mode", "Behaviour"]}
+  code={[0]}
+  rows={[
+    ["standard", "Right-aligned place-value reels. This is the default."],
+    ["reelStep", "The leading digit rolls a full reel, the rest move one slot, and growing values scale down to fit."],
+    ["input", "Matches edited, formatted input by the role of each glyph, with the decimal as a pivot."],
+  ]}
+/>
+
+### Input mode
+
+Input mode follows a value someone is typing. It rematches grouping separators as the integer gains or loses digits, and reads the separators for the `locale` you pass.
+
+```tsx
+<Laminar
+  text="$288,888"
+  variant="slots"
+  slotMode="input"
+  locale="en-US"
+  align="center"
+  containerStyle={{ width: "100%" }}
+  fontSize={72}
+/>
+```
+
+Without a locale, Laminar treats a single final comma or period as the decimal. Pass one for values such as `1,234` that could read either way, and pass `caretIndex` when edits can happen away from the end of the string.
+
+### Shadow
+
+Set `shadow` to fade the top and bottom edges of each reel. Pass `true` for the default fade, or an object with a `color` and `size` in pixels.
+
+```tsx
+<Laminar text={value} variant="slots" shadow={{ color: "#ffffff", size: 16 }} />
+```
+
+</section>
+
+<section id="auto-size" className="mb-16 scroll-mt-20 px-2">
+
+## Auto size
+
+Laminar measures the next value in a hidden text node and animates its outer width to match. A button around it grows and shrinks with the label, without a layout feedback loop.
+
+<LaminarVideoPreview
+  demo="auto-size-button"
+  footnote={<Caption>The measured boundary follows the content</Caption>}
+/>
+
+```tsx
+<Pressable style={{ paddingHorizontal: 24, paddingVertical: 12, borderRadius: 36 }}>
+  <Laminar text={label} autoSize fontSize={32} />
+</Pressable>
+```
+
+`autoSize` is on by default. Choose it by the role the text plays in your layout.
+
+<DocsTable
+  head={["Layout", "autoSize"]}
+  code={[1]}
+  rows={[
+    ["Buttons, chips and badges", "true"],
+    ["Standalone centered words", "false"],
+    ["Fixed-width counters", "false"],
+  ]}
+/>
+
+### Alignment
+
+Turn `autoSize` off when the parent owns the width. The `align` prop then places the animated row inside that space.
+
+```tsx
+<Laminar
+  text={isFinished ? "Continue and Finish" : "Continue"}
+  align="center"
+  autoSize={false}
+  containerStyle={{ width: "100%" }}
+  style={{ color: "#ffffff", fontSize: 24, fontWeight: "700" }}
+/>
+```
+
+</section>
+
+<section id="leading-icons" className="mb-16 scroll-mt-20 px-2">
+
+## Leading icons
+
+The `leading` prop renders content before the text, like an icon or a spinner. It works with every variant and moves with the glyphs as the value changes.
+
+### Single icon
+
+Pass a map keyed by value. Laminar shows the entry that matches the current `text`, and a value with no entry shows no icon, so the icon fades out on the way back.
+
+<LaminarVideoPreview
+  demo="single-icon"
+  footnote={<Caption>The icon follows its matching word</Caption>}
+/>
+
+```tsx
+import { SymbolView } from "expo-symbols";
+import { Laminar } from "react-native-laminar";
+
+const leading = {
+  Confirm: <SymbolView name="faceid" size={34} />,
+};
+
+<Laminar
+  text={value}
+  leading={leading}
+  leadingGap={10}
+  autoSize
+  align="center"
+  fontSize={36}
+/>;
+```
+
+### Multiple icons
+
+Give each state its own entry and Laminar animates the swap from one icon to the next.
+
+<LaminarVideoPreview
+  demo="multi-icon"
+  footnote={<Caption>The icons follow their matching simulation states</Caption>}
+/>
+
+```tsx
+import { ActivityIndicator } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { Laminar } from "react-native-laminar";
+
+const leading = {
+  "Running Simulation": <ActivityIndicator />,
+  "Simulation Done!": <SymbolView name="checkmark.circle.fill" size={32} />,
+};
+
+<Laminar text={status} leading={leading} leadingGap={4} autoSize />;
+```
+
+The map key has to match the `text` value character for character. Use `leadingKey` to set the identity yourself when you pass a single element in place of a map.
+
+</section>
+
+<section id="styling" className="mb-16 scroll-mt-20 px-2">
+
+## Styling
+
+Laminar renders React Native text, so styling splits between the text itself and the viewport that holds it.
+
+<DocsTable
+  head={["Prop", "What it styles"]}
+  code={[0]}
+  rows={[
+    ["fontSize", "The base size, merged into the text style"],
+    ["color", "The text color, merged into the text style"],
+    ["fontStyle", "A text style merged before style"],
+    ["style", "A text style applied after fontSize and color"],
+    ["className", "Utility classes on the visible text"],
+    ["containerStyle", "The outer viewport, for lower-level control"],
+  ]}
+/>
+
+```tsx
+<Laminar
+  text="Laminar"
+  fontSize={28}
+  color="#111111"
+  fontStyle={{ fontWeight: "700", lineHeight: 34 }}
+/>
+```
+
+### Clipping
+
+Glyphs can travel past the edge of the viewport while they animate. Set `clipToBounds` when the text sits inside a tight surface and the motion should stay inside it.
+
+```tsx
+<Laminar text={ticker} variant="number" clipToBounds />
+```
+
+</section>
+
+<section id="motion" className="mb-16 scroll-mt-20 px-2">
+
+## Motion
+
+Presets change how a transition feels. They leave the matching alone, so the same glyphs survive whichever preset you pick.
+
+<DocsTable
+  head={["Preset", "Character", "Duration"]}
+  code={[0, 2]}
+  rows={[
+    ["default", "Smooth cubic-bezier timing", "380ms"],
+    ["smooth", "Spring with no bounce", "400ms"],
+    ["snappy", "Spring with light bounce", "350ms"],
+    ["bouncy", "Spring with more bounce", "500ms"],
+    ["ticker", "In-place number ticker timing", "300ms"],
+  ]}
+/>
+
+Text uses `default`, numbers use `snappy` and ticker mode uses `ticker` unless you choose a preset. Override the timing with `animationDuration` in milliseconds.
+
+```tsx
+<Laminar text={word} animationPreset="smooth" />
+<Laminar text={count} variant="number" animationPreset="snappy" />
+<Laminar text={word} animationPreset="default" animationDuration={520} />
+```
+
+Match the duration to how often the value changes.
+
+<DocsTable
+  head={["Range", "Best for"]}
+  code={[0]}
+  rows={[
+    ["180ms to 260ms", "Rapid counters and live data"],
+    ["300ms to 450ms", "Normal labels and button text"],
+    ["500ms to 700ms", "Expressive or teaching moments"],
+  ]}
+/>
+
+</section>
+
+<section id="api-reference" className="mb-16 scroll-mt-20 px-2">
+
+## API Reference
+
+Laminar exports one component along with its public types.
+
+```tsx
+import { Laminar } from "react-native-laminar";
+
+import type {
+  LaminarAlign,
+  LaminarAnimatedText,
+  LaminarLeadingMap,
+  LaminarProps,
+  LaminarShadow,
+  LaminarShadowOptions,
+  MorphAnimationPresetName,
+  MorphContentVariant,
+  MorphNumberMode,
+  MorphingTextProps,
+  SlotMode,
+} from "react-native-laminar";
+```
+
+### Value
+
+<DocsTable
+  head={["Prop", "Type", "Default"]}
+  code={[0, 1, 2]}
+  rows={[
+    ["text", "string | number", "required"],
+    ["variant", '"text" | "number" | "slots"', '"text"'],
+    ["numberMode", '"morph" | "ticker" | "slots"', '"morph"'],
+    ["slotMode", '"standard" | "reelStep" | "input"', '"standard"'],
+    ["locale", "string", "-"],
+    ["caretIndex", "number", "-"],
+    ["fractionScale", "number", "1"],
+    ["animatedText", "LaminarAnimatedText", "-"],
+    ["fromValue", "string", "-"],
+    ["preloadValue", "string", "-"],
+  ]}
+  notes={[
+    "The value to display. Numbers are converted to strings.",
+    "Text matching, right-aligned digit lanes or rolling slot reels.",
+    "How the number variant draws digits.",
+    "How slot reels move. Applies to the `slots` variant and to `numberMode` slots.",
+    "Identifies decimal and grouping separators in input mode.",
+    "UTF-16 caret offset in the rendered string for edits in input mode.",
+    "In ticker mode, scales the decimal and fractional digits.",
+    "In ticker mode, selects preformatted values with a shared index.",
+    "Seeds slot reels with the last formatted value during a renderer handoff.",
+    "In ticker mode, mounts a hidden slot renderer at this value for a later handoff.",
+  ]}
+/>
+
+### Layout and style
+
+<DocsTable
+  head={["Prop", "Type", "Default"]}
+  code={[0, 1, 2]}
+  rows={[
+    ["fontSize", "number", "-"],
+    ["color", "string", "-"],
+    ["align", '"left" | "center" | "right"', '"left"'],
+    ["className", "string", "-"],
+    ["style", "StyleProp<TextStyle>", "-"],
+    ["fontStyle", "StyleProp<TextStyle>", "-"],
+    ["containerStyle", "StyleProp<ViewStyle>", "-"],
+    ["autoSize", "boolean", "true"],
+    ["clipToBounds", "boolean", "false"],
+    ["shadow", "boolean | LaminarShadowOptions", "false"],
+  ]}
+  notes={[
+    "Merged into the text style.",
+    "Merged into the text style.",
+    "Places the viewport and the animated row.",
+    "Utility classes passed to the visible text.",
+    "Text style applied after `fontSize` and `color`.",
+    "Text style merged before `style`.",
+    "Style override for the outer viewport.",
+    "Animates the outer width to the measured final text width.",
+    "Clips animated overflow to the viewport bounds.",
+    "Top and bottom fades on slot reels. Accepts `true` or an object with `color` and `size`.",
+  ]}
+/>
+
+### Leading
+
+<DocsTable
+  head={["Prop", "Type", "Default"]}
+  code={[0, 1, 2]}
+  rows={[
+    ["leading", "ReactNode | LaminarLeadingMap", "-"],
+    ["leadingKey", "string | number", "-"],
+    ["leadingGap", "number", "0"],
+  ]}
+  notes={[
+    "An inline element, or content keyed by text value.",
+    "Identity override for a direct leading element.",
+    "Space between the leading element and the first glyph.",
+  ]}
+/>
+
+### Motion
+
+<DocsTable
+  head={["Prop", "Type", "Default"]}
+  code={[0, 1, 2]}
+  rows={[
+    ["animationPreset", "MorphAnimationPresetName", "by variant"],
+    ["animationDuration", "number", "preset duration"],
+  ]}
+  notes={[
+    "Named motion recipe. Text uses `default`, numbers use `snappy` and ticker mode uses `ticker`.",
+    "Duration override in milliseconds.",
+  ]}
+/>
+
+</section>
+
+<section id="considerations" className="mb-6 scroll-mt-20 px-2">
+
+## Considerations
+
+Keep the component mounted between values. A changing `key` remounts Laminar and throws away the glyph identity it needs to animate.
+
+```tsx
+<Laminar text={label} />
+```
+
+Laminar suits short values that change in place, like a label, a price or a score. Long passages give each character its own animation, which costs more than it gives.
+
+The hidden text node Laminar uses for measurement stays out of the accessibility tree, so screen readers only find the visible value.
+
+If animations do not play, check that Reanimated is set up and that updates are not arriving faster than the animation duration. If numbers jump, use the number variant, keep the formatting the same and turn on tabular figures if your font has them.
+
+</section>
